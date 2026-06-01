@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ServisKu - Cashier &amp; Invoice</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "secondary-fixed": "#e1e2e8",
+                        "on-secondary-fixed-variant": "#595c61",
+                        "tertiary-fixed": "#dbdefe",
+                        "surface-dim": "#cfdce3",
+                        "primary-fixed-dim": "#b9d7ff",
+                        "outline-variant": "#a9b4b9",
+                        "surface-bright": "#f7f9fb",
+                        "on-primary-fixed-variant": "#395e87",
+                        "on-error": "#fff7f6",
+                        "on-tertiary": "#faf8ff",
+                        "tertiary": "#5a5d78",
+                        "surface-container-low": "#f0f4f7",
+                        "secondary-container": "#e1e2e8",
+                        "inverse-on-surface": "#9a9d9f",
+                        "surface-container-lowest": "#ffffff",
+                        "on-secondary": "#f7f9ff",
+                        "error": "#9f403d",
+                        "inverse-surface": "#0b0f10",
+                        "on-secondary-fixed": "#3d3f44",
+                        "inverse-primary": "#a5c9f8",
+                        "on-surface-variant": "#566166",
+                        "on-tertiary-fixed": "#383c55",
+                        "on-tertiary-container": "#4b4e69",
+                        "secondary": "#5c5f64",
+                        "surface-variant": "#d9e4ea",
+                        "on-primary-fixed": "#194169",
+                        "surface": "#f7f9fb",
+                        "surface-tint": "#3c608a",
+                        "on-primary-container": "#2f547c",
+                        "on-primary": "#f5f7ff",
+                        "surface-container-high": "#e1e9ee",
+                        "on-secondary-container": "#4f5257",
+                        "surface-container": "#e8eff3",
+                        "secondary-fixed-dim": "#d3d4da",
+                        "tertiary-dim": "#4e516c",
+                        "surface-container-highest": "#d9e4ea",
+                        "tertiary-container": "#dbdefe",
+                        "primary": "#3c608a",
+                        "primary-container": "#d2e4ff",
+                        "secondary-dim": "#505358",
+                        "primary-fixed": "#d2e4ff",
+                        "background": "#f7f9fb",
+                        "primary-dim": "#2f547d",
+                        "on-surface": "#2a3439",
+                        "on-background": "#2a3439",
+                        "tertiary-fixed-dim": "#cdd0ef",
+                        "error-dim": "#4e0309",
+                        "outline": "#717c82",
+                        "on-error-container": "#752121",
+                        "error-container": "#fe8983",
+                        "on-tertiary-fixed-variant": "#545873"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "fontFamily": {
+                        "headline": ["Inter"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-surface text-on-surface antialiased">
+<!-- Sidebar Navigation -->
+<aside class="h-screen w-64 fixed left-0 top-0 bg-[#F0F4F7] flex flex-col py-8 border-r border-transparent font-['Inter'] text-[0.875rem] leading-relaxed">
+<div class="px-6 mb-10">
+<h1 class="text-xl font-bold tracking-tighter text-[#3C608A]">ServisKu</h1>
+<p class="text-[0.7rem] text-[#2A3439]/60 font-medium">Service Management</p>
+</div>
+<nav class="flex-1 space-y-1">
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">add_box</span>
+<span>Service Intake</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">view_kanban</span>
+<span>Workshop</span>
+</a>
+<!-- Active Tab: Cashier -->
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#3C608A] font-bold border-r-4 border-[#3C608A] bg-[#FFFFFF]/50" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span>Cashier</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>Inventory</span>
+</a>
+</nav>
+<div class="mt-auto pt-8 border-t border-outline-variant/10">
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">help</span>
+<span>Support</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">logout</span>
+<span>Log Out</span>
+</a>
+</div>
+</aside>
+<!-- Top Navigation Bar -->
+<header class="w-full h-16 sticky top-0 z-40 bg-[#F7F9FB] flex justify-between items-center px-8 pl-72 font-['Inter'] antialiased text-sm">
+<div class="flex items-center gap-4 bg-surface-container-low px-4 py-2 rounded-xl w-96">
+<span class="material-symbols-outlined text-outline">search</span>
+<input class="bg-transparent border-none focus:ring-0 w-full text-sm" placeholder="Search invoices or services..." type="text"/>
+</div>
+<div class="flex items-center gap-6">
+<button class="relative text-[#2A3439]/60 hover:bg-[#F0F4F7] p-2 rounded-full transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<button class="text-[#2A3439]/60 hover:bg-[#F0F4F7] p-2 rounded-full transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<div class="h-8 w-8 rounded-full bg-primary-container overflow-hidden border border-outline-variant/20">
+<img alt="User profile" class="w-full h-full object-cover" data-alt="Professional headshot of a service manager with a friendly expression in a bright modern office setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAdoguFstIgp6ThhLRsz8L9C-DAd9C7g_5QkJiygawSfQD8rxhnffIzC_ZT1fUmmGugswVxrWgdG3FDuiXFlW8gVlIDiSi3-NfjYBDRFgA_7ukAP-MSWjAcUOB4sa7Yy8e2qACwF8-_4d-Wr7PIsnp_0OS0YUClJEURu-GmR4ypUMIJD96oce03y-tjvTKqkcHaGRyB56ECjl6IO4n0gf-VtCdc5rSsI0hSQVVjgG7Sjd5IuWMypR2HMi1_CxSCYMxXsh_-lSOIdF_3"/>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="ml-64 p-8 min-h-[calc(100vh-4rem)]">
+<div class="grid grid-cols-12 gap-8 items-start">
+<!-- LEFT: Service Selection (Manual/QR) -->
+<section class="col-span-3 space-y-6">
+<div class="bg-surface-container-low rounded-xl p-6">
+<h2 class="text-title-md font-semibold mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">qr_code_scanner</span>
+                        Quick Access
+                    </h2>
+<div class="aspect-square bg-surface-container-lowest rounded-lg border-2 border-dashed border-outline-variant/30 flex flex-col items-center justify-center mb-6 overflow-hidden relative group cursor-pointer">
+<img class="absolute inset-0 w-full h-full object-cover opacity-10 group-hover:opacity-20 transition-opacity" data-alt="Digital QR code displayed on a sleek smartphone screen held by a mechanic's hand in a workshop" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBD1AaQ5h4c5KQbEuPavlbFHmIdHQbAY8-f4qi26t6SG51dr6AIU3EgsDFIBmzD1bOGZ3h3bDhetTlsJq-fLoZNEgqZalSLiFq35_-lr-OBfDLjjZf54vJWWZstE8TdNCAHjlX_GXXnDNVopFImcUQ2GZ9nK3RayGdELzuYCX0jwnQ2x9EYQo0sPTIoTjCAyk1Q5OyBqiz2ZVaUnbpZwwA1rG-vmAmZOjao-AojAXst8YASblpq8j0NfyCzFmVqeva40IIUyB4NWTjI"/>
+<span class="material-symbols-outlined text-4xl text-outline mb-2">qr_code_2</span>
+<p class="text-label-md text-on-surface-variant">Scan Service QR</p>
+</div>
+<div class="space-y-3">
+<label class="block text-label-md text-on-surface-variant uppercase tracking-wider">Manual Selection</label>
+<select class="w-full bg-surface-container-lowest border-none rounded-md py-3 px-4 text-body-md focus:ring-2 focus:ring-primary/20">
+<option>Select Service Type</option>
+<option>Oil Change (Premium)</option>
+<option>Brake Inspection</option>
+<option>Full Engine Tune-up</option>
+</select>
+<div class="flex gap-2">
+<input class="w-full bg-surface-container-lowest border-none rounded-md py-3 px-4 text-body-md focus:ring-2 focus:ring-primary/20" placeholder="Service ID" type="text"/>
+<button class="bg-primary px-4 rounded-md text-on-primary">
+<span class="material-symbols-outlined">add</span>
+</button>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-low rounded-xl p-6">
+<h3 class="text-label-md font-bold text-on-surface-variant uppercase mb-4 tracking-widest">Recent Services</h3>
+<div class="space-y-4">
+<div class="flex items-center justify-between p-3 bg-surface-container-lowest rounded-lg hover:bg-surface-bright transition-colors cursor-pointer">
+<div>
+<p class="text-body-md font-semibold">B-2041-SZA</p>
+<p class="text-[0.7rem] text-on-surface-variant">Honda Civic • Pending</p>
+</div>
+<span class="material-symbols-outlined text-primary text-sm">chevron_right</span>
+</div>
+<div class="flex items-center justify-between p-3 bg-surface-container-lowest rounded-lg hover:bg-surface-bright transition-colors cursor-pointer">
+<div>
+<p class="text-body-md font-semibold">D-1192-KLR</p>
+<p class="text-[0.7rem] text-on-surface-variant">Yamaha XSR • Finalized</p>
+</div>
+<span class="material-symbols-outlined text-primary text-sm">chevron_right</span>
+</div>
+</div>
+</div>
+</section>
+<!-- MIDDLE: Invoice Preview -->
+<section class="col-span-6">
+<div class="bg-surface-container-lowest rounded-xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden">
+<!-- Invoice Header -->
+<div class="bg-surface-container p-8 border-b border-outline-variant/10 flex justify-between items-start">
+<div>
+<span class="px-3 py-1 bg-primary-container text-on-primary-container text-[0.65rem] font-bold rounded-full uppercase tracking-tighter mb-2 inline-block">Draft Invoice</span>
+<h2 class="text-headline-sm font-semibold">INV-2023-0842</h2>
+<p class="text-body-md text-on-surface-variant">Customer: Adryan Syah</p>
+</div>
+<div class="text-right">
+<p class="text-label-md text-on-surface-variant uppercase tracking-widest">Date</p>
+<p class="text-body-md font-medium">Oct 24, 2023</p>
+</div>
+</div>
+<!-- Invoice Content -->
+<div class="p-8">
+<table class="w-full text-left">
+<thead>
+<tr class="text-label-md text-on-surface-variant uppercase tracking-widest border-b border-outline-variant/10">
+<th class="pb-4 font-semibold">Description</th>
+<th class="pb-4 font-semibold text-center">Qty</th>
+<th class="pb-4 font-semibold text-right">Price</th>
+<th class="pb-4 font-semibold text-right">Total</th>
+</tr>
+</thead>
+<tbody class="text-body-md">
+<tr class="group">
+<td class="py-6 align-top">
+<p class="font-semibold text-on-surface">Synthetic Oil Change</p>
+<p class="text-[0.75rem] text-on-surface-variant mt-1 leading-relaxed">Shell Helix HX8 5W-30 (4L) + Filter Replacement</p>
+</td>
+<td class="py-6 text-center align-top">1</td>
+<td class="py-6 text-right align-top text-on-surface-variant">Rp 650.000</td>
+<td class="py-6 text-right align-top font-medium">Rp 650.000</td>
+</tr>
+<tr class="group">
+<td class="py-6 align-top">
+<p class="font-semibold text-on-surface">General Maintenance Labor</p>
+<p class="text-[0.75rem] text-on-surface-variant mt-1 leading-relaxed">21-point safety inspection &amp; diagnostics</p>
+</td>
+<td class="py-6 text-center align-top">1</td>
+<td class="py-6 text-right align-top text-on-surface-variant">Rp 150.000</td>
+<td class="py-6 text-right align-top font-medium">Rp 150.000</td>
+</tr>
+</tbody>
+</table>
+<!-- Totals Section -->
+<div class="mt-8 pt-8 border-t border-outline-variant/10 flex flex-col items-end space-y-3">
+<div class="flex justify-between w-64 text-body-md">
+<span class="text-on-surface-variant">Subtotal</span>
+<span class="font-medium">Rp 800.000</span>
+</div>
+<div class="flex justify-between w-64 text-body-md">
+<span class="text-on-surface-variant">Discount (5%)</span>
+<span class="text-error font-medium">- Rp 40.000</span>
+</div>
+<div class="flex justify-between w-64 text-body-md">
+<span class="text-on-surface-variant">Tax (11%)</span>
+<span class="font-medium">Rp 83.600</span>
+</div>
+<div class="flex justify-between w-72 pt-4 border-t border-outline-variant/20">
+<span class="text-title-md font-bold">Grand Total</span>
+<span class="text-title-md font-bold text-primary">Rp 843.600</span>
+</div>
+</div>
+</div>
+<!-- Footer Actions -->
+<div class="p-8 bg-surface-container-low/30 flex justify-between gap-4">
+<button class="flex items-center gap-2 px-6 py-3 rounded-xl border border-outline-variant/20 hover:bg-white transition-all text-body-md font-medium">
+<span class="material-symbols-outlined text-sm">print</span>
+                            Print Draft
+                        </button>
+<button class="flex items-center gap-2 px-6 py-3 rounded-xl border border-outline-variant/20 hover:bg-white transition-all text-body-md font-medium text-error">
+<span class="material-symbols-outlined text-sm">delete</span>
+                            Void
+                        </button>
+</div>
+</div>
+</section>
+<!-- RIGHT: Payment Methods -->
+<section class="col-span-3 space-y-6">
+<div class="bg-surface-container-low rounded-xl p-6">
+<h2 class="text-label-md font-bold text-on-surface-variant uppercase mb-6 tracking-widest">Select Payment</h2>
+<div class="space-y-4">
+<!-- Cash Option -->
+<div class="p-4 bg-surface-container-lowest rounded-xl border-2 border-primary ring-4 ring-primary/5 cursor-pointer">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 bg-primary-container rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-on-primary-container">payments</span>
+</div>
+<div class="flex-1">
+<p class="text-body-md font-bold">Cash Payment</p>
+<p class="text-[0.7rem] text-on-surface-variant">Physical currency handling</p>
+</div>
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="mt-4 pt-4 border-t border-outline-variant/10 space-y-3">
+<div class="relative">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant font-medium">Rp</span>
+<input class="w-full bg-surface-container-low border-none rounded-lg pl-10 pr-4 py-2 font-bold text-lg text-primary focus:ring-0" type="text" value="900.000"/>
+</div>
+<div class="flex justify-between text-body-md px-1">
+<span class="text-on-surface-variant">Change Due</span>
+<span class="font-bold">Rp 56.400</span>
+</div>
+</div>
+</div>
+<!-- Digital Wallet -->
+<div class="p-4 bg-surface-container-lowest rounded-xl hover:bg-white transition-colors cursor-pointer border border-transparent">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 bg-secondary-container rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-on-secondary-container">account_balance_wallet</span>
+</div>
+<div>
+<p class="text-body-md font-semibold">Digital Wallet</p>
+<p class="text-[0.7rem] text-on-surface-variant">OVO, GoPay, Dana (QRIS)</p>
+</div>
+</div>
+</div>
+<!-- Bank Transfer -->
+<div class="p-4 bg-surface-container-lowest rounded-xl hover:bg-white transition-colors cursor-pointer border border-transparent">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 bg-tertiary-container rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-on-tertiary-container">account_balance</span>
+</div>
+<div>
+<p class="text-body-md font-semibold">Bank Transfer</p>
+<p class="text-[0.7rem] text-on-surface-variant">BCA, Mandiri, BNI</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Final Action -->
+<button class="w-full py-5 px-8 rounded-xl bg-gradient-to-br from-primary to-primary-dim text-on-primary font-bold text-body-md shadow-[0_8px_20px_-4px_rgba(60,96,138,0.3)] hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3 group">
+                    Finalize Transaction
+                    <span class="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
+</button>
+<div class="bg-surface-container-low rounded-xl p-4 text-center">
+<p class="text-[0.7rem] text-on-surface-variant leading-relaxed">
+                        By finalizing, an electronic invoice will be sent to the customer's registered email and WhatsApp.
+                    </p>
+</div>
+</section>
+</div>
+</main>
+</body></html>

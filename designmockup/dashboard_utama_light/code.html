@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F7F9FB;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(20px);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "secondary-fixed": "#e1e2e8",
+                        "on-secondary-fixed-variant": "#595c61",
+                        "tertiary-fixed": "#dbdefe",
+                        "surface-dim": "#cfdce3",
+                        "primary-fixed-dim": "#b9d7ff",
+                        "outline-variant": "#a9b4b9",
+                        "surface-bright": "#f7f9fb",
+                        "on-primary-fixed-variant": "#395e87",
+                        "on-error": "#fff7f6",
+                        "on-tertiary": "#faf8ff",
+                        "tertiary": "#5a5d78",
+                        "surface-container-low": "#f0f4f7",
+                        "secondary-container": "#e1e2e8",
+                        "inverse-on-surface": "#9a9d9f",
+                        "surface-container-lowest": "#ffffff",
+                        "on-secondary": "#f7f9ff",
+                        "error": "#9f403d",
+                        "inverse-surface": "#0b0f10",
+                        "on-secondary-fixed": "#3d3f44",
+                        "inverse-primary": "#a5c9f8",
+                        "on-surface-variant": "#566166",
+                        "on-tertiary-fixed": "#383c55",
+                        "on-tertiary-container": "#4b4e69",
+                        "secondary": "#5c5f64",
+                        "surface-variant": "#d9e4ea",
+                        "on-primary-fixed": "#194169",
+                        "surface": "#f7f9fb",
+                        "surface-tint": "#3c608a",
+                        "on-primary-container": "#2f547c",
+                        "on-primary": "#f5f7ff",
+                        "surface-container-high": "#e1e9ee",
+                        "on-secondary-container": "#4f5257",
+                        "surface-container": "#e8eff3",
+                        "secondary-fixed-dim": "#d3d4da",
+                        "tertiary-dim": "#4e516c",
+                        "surface-container-highest": "#d9e4ea",
+                        "tertiary-container": "#dbdefe",
+                        "primary": "#3c608a",
+                        "primary-container": "#d2e4ff",
+                        "secondary-dim": "#505358",
+                        "primary-fixed": "#d2e4ff",
+                        "background": "#f7f9fb",
+                        "primary-dim": "#2f547d",
+                        "on-surface": "#2a3439",
+                        "on-background": "#2a3439",
+                        "tertiary-fixed-dim": "#cdd0ef",
+                        "error-dim": "#4e0309",
+                        "outline": "#717c82",
+                        "on-error-container": "#752121",
+                        "error-container": "#fe8983",
+                        "on-tertiary-fixed-variant": "#545873"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-surface text-on-surface antialiased font-body">
+<!-- SideNavBar -->
+<aside class="h-screen w-64 fixed left-0 top-0 bg-surface-container-low border-r border-transparent flex flex-col py-8 z-50">
+<div class="px-6 mb-10">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined" data-icon="settings_suggest">settings_suggest</span>
+</div>
+<div>
+<h1 class="text-xl font-bold tracking-tighter text-primary">ServisKu</h1>
+<p class="text-[0.7rem] text-on-surface-variant leading-tight">Service Management</p>
+</div>
+</div>
+</div>
+<nav class="flex-1 space-y-1">
+<a class="group flex items-center space-x-3 px-6 py-4 text-primary font-bold border-r-4 border-primary bg-surface-container-lowest/50" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="text-[0.875rem]">Dashboard</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-on-surface/70 hover:bg-surface-container-lowest/30 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="add_box">add_box</span>
+<span class="text-[0.875rem]">Service Intake</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-on-surface/70 hover:bg-surface-container-lowest/30 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="view_kanban">view_kanban</span>
+<span class="text-[0.875rem]">Workshop</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-on-surface/70 hover:bg-surface-container-lowest/30 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span class="text-[0.875rem]">Cashier</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-on-surface/70 hover:bg-surface-container-lowest/30 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span class="text-[0.875rem]">Inventory</span>
+</a>
+</nav>
+<div class="mt-auto border-t border-outline-variant/10 pt-4">
+<a class="group flex items-center space-x-3 px-6 py-4 text-on-surface/70 hover:bg-surface-container-lowest/30 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="help">help</span>
+<span class="text-[0.875rem]">Support</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-on-surface/70 hover:bg-surface-container-lowest/30 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="logout">logout</span>
+<span class="text-[0.875rem]">Log Out</span>
+</a>
+</div>
+</aside>
+<main class="ml-64 min-h-screen">
+<!-- TopAppBar -->
+<header class="w-full h-16 sticky top-0 z-40 bg-surface/80 backdrop-blur-md flex justify-between items-center px-8">
+<div class="flex items-center gap-4">
+<h2 class="text-lg font-semibold tracking-tight text-on-surface">Dashboard Utama</h2>
+</div>
+<div class="flex items-center gap-6">
+<div class="flex items-center bg-surface-container-low px-4 py-2 rounded-full border-none">
+<span class="material-symbols-outlined text-on-surface-variant text-sm mr-2" data-icon="search">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-sm w-48 text-on-surface placeholder:text-on-surface-variant/50" placeholder="Search orders, clients..." type="text"/>
+</div>
+<div class="flex items-center gap-4">
+<button class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+<div class="h-8 w-8 rounded-full bg-surface-container-high overflow-hidden border border-outline-variant/20">
+<img alt="User profile" data-alt="close-up portrait of a professional male workshop manager with a warm and confident expression in a brightly lit environment" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBRFM_edghSfbuiwtTerAbs3g-DiofhF7dFWK8qahr3Z0_gbq_gk91QD_HxUnavLZRWOChgdxXlALevikmSp8Wepd1zo_m1Ns7O5pEpZRCQbsmuKQUyDwkCb8doctAyBOSRvf1XMa0gAXYrOttCogPhzZ7hAQiL34d5Gd8qDj9PAGrrXx3fBqSCoKVCSB9iCl0Z88rXJiUgULD-_3NnKH_96dcQwaL_VB0zocXnn9UiccAT2hasnRNFo7WjWjiEujwKWNhtD-fQqDxr"/>
+</div>
+</div>
+</div>
+</header>
+<!-- Content Canvas -->
+<div class="p-8 max-w-7xl mx-auto space-y-8">
+<!-- System Overview: Bento Style -->
+<section>
+<div class="mb-6">
+<h3 class="text-sm font-bold uppercase tracking-widest text-on-surface-variant/60">System Overview</h3>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+<!-- Stat 1 -->
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-transparent transition-all hover:border-primary/10">
+<div class="flex items-center justify-between mb-4">
+<span class="text-on-surface-variant text-sm font-medium">Active Services</span>
+<div class="p-2 rounded-lg bg-primary-container/30 text-primary">
+<span class="material-symbols-outlined text-lg" data-icon="build">build</span>
+</div>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="text-3xl font-semibold tracking-tight">24</span>
+<span class="text-xs text-primary font-medium">+3 since yesterday</span>
+</div>
+</div>
+<!-- Stat 2 -->
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-transparent transition-all hover:border-primary/10">
+<div class="flex items-center justify-between mb-4">
+<span class="text-on-surface-variant text-sm font-medium">Finished Today</span>
+<div class="p-2 rounded-lg bg-tertiary-container text-tertiary">
+<span class="material-symbols-outlined text-lg" data-icon="task_alt">task_alt</span>
+</div>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="text-3xl font-semibold tracking-tight">12</span>
+<span class="text-xs text-on-surface-variant/60">Avg. 10/day</span>
+</div>
+</div>
+<!-- Stat 3 -->
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-transparent transition-all hover:border-primary/10">
+<div class="flex items-center justify-between mb-4">
+<span class="text-on-surface-variant text-sm font-medium">Pending Parts</span>
+<div class="p-2 rounded-lg bg-error-container/20 text-error">
+<span class="material-symbols-outlined text-lg" data-icon="hourglass_empty">hourglass_empty</span>
+</div>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="text-3xl font-semibold tracking-tight">08</span>
+<span class="text-xs text-error font-medium">Attention needed</span>
+</div>
+</div>
+<!-- Stat 4 -->
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-transparent transition-all hover:border-primary/10">
+<div class="flex items-center justify-between mb-4">
+<span class="text-on-surface-variant text-sm font-medium">Revenue (Monthly)</span>
+<div class="p-2 rounded-lg bg-primary-container text-on-primary-container">
+<span class="material-symbols-outlined text-lg" data-icon="payments">payments</span>
+</div>
+</div>
+<div class="flex items-baseline gap-1">
+<span class="text-sm font-medium text-on-surface-variant">Rp</span>
+<span class="text-2xl font-semibold tracking-tight">42.8M</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Main Layout: Asymmetric -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+<!-- Left: Service Trends & Recent Table -->
+<div class="lg:col-span-2 space-y-8">
+<!-- Service Trends Chart Placeholder -->
+<div class="bg-surface-container-lowest p-8 rounded-xl">
+<div class="flex items-center justify-between mb-10">
+<div>
+<h3 class="text-lg font-semibold text-on-surface">Service Trends</h3>
+<p class="text-sm text-on-surface-variant">Weekly workload distribution</p>
+</div>
+<div class="flex bg-surface-container rounded-lg p-1">
+<button class="px-3 py-1 text-xs font-semibold bg-surface-container-lowest rounded-md shadow-sm">Weekly</button>
+<button class="px-3 py-1 text-xs font-medium text-on-surface-variant">Monthly</button>
+</div>
+</div>
+<!-- Abstract Visual Representative of a Chart -->
+<div class="h-64 flex items-end justify-between gap-4 px-2">
+<div class="w-full bg-surface-container-low rounded-t-lg relative group h-[40%]">
+<div class="absolute inset-x-0 bottom-0 bg-primary-dim rounded-t-lg h-[60%] transition-all group-hover:h-[80%]"></div>
+<span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] text-on-surface-variant">Mon</span>
+</div>
+<div class="w-full bg-surface-container-low rounded-t-lg relative group h-[70%]">
+<div class="absolute inset-x-0 bottom-0 bg-primary-dim rounded-t-lg h-[40%] transition-all group-hover:h-[60%]"></div>
+<span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] text-on-surface-variant">Tue</span>
+</div>
+<div class="w-full bg-surface-container-low rounded-t-lg relative group h-[55%]">
+<div class="absolute inset-x-0 bottom-0 bg-primary-dim rounded-t-lg h-[75%] transition-all group-hover:h-[90%]"></div>
+<span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] text-on-surface-variant">Wed</span>
+</div>
+<div class="w-full bg-surface-container-low rounded-t-lg relative group h-[90%]">
+<div class="absolute inset-x-0 bottom-0 bg-primary-dim rounded-t-lg h-[85%] transition-all group-hover:h-[100%]"></div>
+<span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] text-on-surface-variant">Thu</span>
+</div>
+<div class="w-full bg-surface-container-low rounded-t-lg relative group h-[60%]">
+<div class="absolute inset-x-0 bottom-0 bg-primary-dim rounded-t-lg h-[30%] transition-all group-hover:h-[50%]"></div>
+<span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] text-on-surface-variant">Fri</span>
+</div>
+<div class="w-full bg-surface-container-low rounded-t-lg relative group h-[45%]">
+<div class="absolute inset-x-0 bottom-0 bg-primary-dim rounded-t-lg h-[50%] transition-all group-hover:h-[70%]"></div>
+<span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] text-on-surface-variant">Sat</span>
+</div>
+<div class="w-full bg-surface-container-low rounded-t-lg relative group h-[30%]">
+<div class="absolute inset-x-0 bottom-0 bg-primary-dim rounded-t-lg h-[20%] transition-all group-hover:h-[40%]"></div>
+<span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] text-on-surface-variant">Sun</span>
+</div>
+</div>
+</div>
+<!-- Recent Services Table -->
+<div class="bg-surface-container-lowest rounded-xl overflow-hidden">
+<div class="p-6 border-b border-surface-container-low flex justify-between items-center">
+<h3 class="text-lg font-semibold text-on-surface">Recent Services</h3>
+<button class="text-primary text-sm font-semibold hover:underline">View All</button>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead class="bg-surface-container-low/50">
+<tr>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Order ID</th>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Vehicle</th>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Customer</th>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Status</th>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 text-right">Estimate</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-low">
+<tr class="hover:bg-surface-container-low/30 transition-colors">
+<td class="px-6 py-4 text-sm font-medium text-on-surface">#SK-8291</td>
+<td class="px-6 py-4">
+<div class="flex flex-col">
+<span class="text-sm font-semibold">Honda Civic Gen 11</span>
+<span class="text-xs text-on-surface-variant">B 1234 XYZ</span>
+</div>
+</td>
+<td class="px-6 py-4 text-sm text-on-surface-variant">Aditya Wijaya</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-tight bg-tertiary-container text-on-tertiary-container">
+                                                In Progress
+                                            </span>
+</td>
+<td class="px-6 py-4 text-sm text-right font-medium">Rp 2.450.000</td>
+</tr>
+<tr class="hover:bg-surface-container-low/30 transition-colors">
+<td class="px-6 py-4 text-sm font-medium text-on-surface">#SK-8288</td>
+<td class="px-6 py-4">
+<div class="flex flex-col">
+<span class="text-sm font-semibold">Toyota Fortuner VRZ</span>
+<span class="text-xs text-on-surface-variant">F 9000 AB</span>
+</div>
+</td>
+<td class="px-6 py-4 text-sm text-on-surface-variant">Siti Aminah</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-tight bg-primary-container text-on-primary-container">
+                                                Scheduled
+                                            </span>
+</td>
+<td class="px-6 py-4 text-sm text-right font-medium">Rp 1.120.000</td>
+</tr>
+<tr class="hover:bg-surface-container-low/30 transition-colors">
+<td class="px-6 py-4 text-sm font-medium text-on-surface">#SK-8285</td>
+<td class="px-6 py-4">
+<div class="flex flex-col">
+<span class="text-sm font-semibold">Mazda CX-5</span>
+<span class="text-xs text-on-surface-variant">B 4444 JKL</span>
+</div>
+</td>
+<td class="px-6 py-4 text-sm text-on-surface-variant">Rendy Pratama</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-tight bg-surface-container-high text-on-surface-variant">
+                                                Waiting Parts
+                                            </span>
+</td>
+<td class="px-6 py-4 text-sm text-right font-medium">Rp 4.800.000</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- Right: Inventory Alerts & Meta Info -->
+<div class="space-y-8">
+<!-- Inventory Alerts Card -->
+<div class="bg-surface-container-low p-6 rounded-xl relative overflow-hidden">
+<div class="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16"></div>
+<h3 class="text-lg font-semibold text-on-surface mb-6 relative z-10 flex items-center gap-2">
+<span class="material-symbols-outlined text-error" data-icon="warning">warning</span>
+                            Inventory Alerts
+                        </h3>
+<div class="space-y-4 relative z-10">
+<!-- Alert Item -->
+<div class="p-4 bg-surface-container-lowest rounded-lg flex items-center gap-4">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="oil_barrel">oil_barrel</span>
+</div>
+<div class="flex-1">
+<h4 class="text-sm font-bold text-on-surface">Engine Oil 5W-30</h4>
+<p class="text-xs text-error font-semibold">3 units left</p>
+</div>
+<button class="p-2 rounded-full hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-sm" data-icon="shopping_cart">shopping_cart</span>
+</button>
+</div>
+<!-- Alert Item -->
+<div class="p-4 bg-surface-container-lowest rounded-lg flex items-center gap-4">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="settings_input_component">settings_input_component</span>
+</div>
+<div class="flex-1">
+<h4 class="text-sm font-bold text-on-surface">Brake Pads (Front)</h4>
+<p class="text-xs text-error font-semibold">1 unit left</p>
+</div>
+<button class="p-2 rounded-full hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-sm" data-icon="shopping_cart">shopping_cart</span>
+</button>
+</div>
+<!-- Alert Item -->
+<div class="p-4 bg-surface-container-lowest rounded-lg flex items-center gap-4">
+<div class="w-12 h-12 rounded bg-surface-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="air">air</span>
+</div>
+<div class="flex-1">
+<h4 class="text-sm font-bold text-on-surface">Cabin Air Filter</h4>
+<p class="text-xs text-on-surface-variant">Low stock (8 units)</p>
+</div>
+<button class="p-2 rounded-full hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-sm" data-icon="shopping_cart">shopping_cart</span>
+</button>
+</div>
+</div>
+<button class="w-full mt-6 py-3 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:primary-dim transition-all">
+                            Restock Inventory
+                        </button>
+</div>
+<!-- Workshop Load Card -->
+<div class="bg-surface-container-lowest p-6 rounded-xl">
+<h3 class="text-sm font-bold uppercase tracking-widest text-on-surface-variant/60 mb-6">Workshop Capacity</h3>
+<div class="space-y-6">
+<div>
+<div class="flex justify-between text-xs mb-2">
+<span class="font-semibold">Bay A (Heavy Lift)</span>
+<span class="text-on-surface-variant">Occupied</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded-full">
+<div class="bg-primary h-1.5 rounded-full w-[100%]"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-2">
+<span class="font-semibold">Bay B (Standard)</span>
+<span class="text-on-surface-variant">75% Load</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded-full">
+<div class="bg-primary h-1.5 rounded-full w-[75%]"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-2">
+<span class="font-semibold">Bay C (Standard)</span>
+<span class="text-primary font-bold">Available</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded-full">
+<div class="bg-primary h-1.5 rounded-full w-[0%]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Pro Promo Card -->
+<div class="bg-primary-container/20 rounded-xl p-6 border border-primary/5">
+<div class="flex items-start gap-4">
+<div class="w-12 h-12 rounded-xl bg-surface-container-lowest flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary" data-icon="auto_awesome">auto_awesome</span>
+</div>
+<div>
+<h4 class="text-sm font-bold text-on-surface">Smart Diagnostics</h4>
+<p class="text-xs text-on-surface-variant mt-1 leading-relaxed">Upgrade to Pro to unlock AI-powered vehicle fault predictions and automated scheduling.</p>
+<button class="mt-4 text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1 hover:gap-2 transition-all">
+                                    Learn More <span class="material-symbols-outlined text-xs" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- FAB: Contextual to Dashboard -->
+<button class="fixed bottom-8 right-8 bg-gradient-to-br from-primary to-primary-dim text-on-primary w-14 h-14 rounded-full shadow-2xl flex items-center justify-center group hover:scale-110 transition-transform z-50">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+<div class="absolute right-16 bg-on-surface text-on-primary px-3 py-1.5 rounded text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity">
+            New Service Intake
+        </div>
+</button>
+</body></html>

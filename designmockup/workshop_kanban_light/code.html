@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Workshop Kanban | ServisKu</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "secondary-fixed": "#e1e2e8",
+                        "on-secondary-fixed-variant": "#595c61",
+                        "tertiary-fixed": "#dbdefe",
+                        "surface-dim": "#cfdce3",
+                        "primary-fixed-dim": "#b9d7ff",
+                        "outline-variant": "#a9b4b9",
+                        "surface-bright": "#f7f9fb",
+                        "on-primary-fixed-variant": "#395e87",
+                        "on-error": "#fff7f6",
+                        "on-tertiary": "#faf8ff",
+                        "tertiary": "#5a5d78",
+                        "surface-container-low": "#f0f4f7",
+                        "secondary-container": "#e1e2e8",
+                        "inverse-on-surface": "#9a9d9f",
+                        "surface-container-lowest": "#ffffff",
+                        "on-secondary": "#f7f9ff",
+                        "error": "#9f403d",
+                        "inverse-surface": "#0b0f10",
+                        "on-secondary-fixed": "#3d3f44",
+                        "inverse-primary": "#a5c9f8",
+                        "on-surface-variant": "#566166",
+                        "on-tertiary-fixed": "#383c55",
+                        "on-tertiary-container": "#4b4e69",
+                        "secondary": "#5c5f64",
+                        "surface-variant": "#d9e4ea",
+                        "on-primary-fixed": "#194169",
+                        "surface": "#f7f9fb",
+                        "surface-tint": "#3c608a",
+                        "on-primary-container": "#2f547c",
+                        "on-primary": "#f5f7ff",
+                        "surface-container-high": "#e1e9ee",
+                        "on-secondary-container": "#4f5257",
+                        "surface-container": "#e8eff3",
+                        "secondary-fixed-dim": "#d3d4da",
+                        "tertiary-dim": "#4e516c",
+                        "surface-container-highest": "#d9e4ea",
+                        "tertiary-container": "#dbdefe",
+                        "primary": "#3c608a",
+                        "primary-container": "#d2e4ff",
+                        "secondary-dim": "#505358",
+                        "primary-fixed": "#d2e4ff",
+                        "background": "#f7f9fb",
+                        "primary-dim": "#2f547d",
+                        "on-surface": "#2a3439",
+                        "on-background": "#2a3439",
+                        "tertiary-fixed-dim": "#cdd0ef",
+                        "error-dim": "#4e0309",
+                        "outline": "#717c82",
+                        "on-error-container": "#752121",
+                        "error-container": "#fe8983",
+                        "on-tertiary-fixed-variant": "#545873"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "fontFamily": {
+                        "headline": ["Inter"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F7F9FB;
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface antialiased overflow-hidden">
+<!-- SideNavBar Shell -->
+<aside class="h-screen w-64 fixed left-0 top-0 bg-[#F0F4F7] flex flex-col py-8 z-50">
+<div class="px-8 mb-10">
+<h1 class="text-xl font-bold tracking-tighter text-[#3C608A]">ServisKu</h1>
+<p class="text-[0.875rem] leading-relaxed text-[#2A3439]/70">Service Management</p>
+</div>
+<nav class="flex-1 space-y-1">
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-medium">Dashboard</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">add_box</span>
+<span class="font-medium">Service Intake</span>
+</a>
+<!-- Active Tab: Workshop -->
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#3C608A] font-bold border-r-4 border-[#3C608A] bg-[#FFFFFF]/50" href="#">
+<span class="material-symbols-outlined" data-weight="fill" style="font-variation-settings: 'FILL' 1;">view_kanban</span>
+<span class="font-bold">Workshop</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span class="font-medium">Cashier</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span class="font-medium">Inventory</span>
+</a>
+</nav>
+<div class="mt-auto border-t border-outline-variant/10 pt-4">
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">help</span>
+<span class="font-medium">Support</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-[#2A3439]/70 hover:bg-[#FFFFFF]/30 transition-all" href="#">
+<span class="material-symbols-outlined">logout</span>
+<span class="font-medium">Log Out</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<main class="ml-64 flex flex-col h-screen">
+<!-- TopAppBar -->
+<header class="w-full h-16 sticky top-0 z-40 bg-[#F7F9FB] flex justify-between items-center px-8 border-b-0">
+<div class="flex items-center gap-4">
+<div class="bg-surface-container-low px-4 py-2 rounded-xl flex items-center gap-3">
+<span class="material-symbols-outlined text-[#3C608A]">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-sm w-64 placeholder-[#2A3439]/40" placeholder="Search workshop tasks..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="p-2 hover:bg-[#F0F4F7] transition-colors rounded-full text-[#3C608A]">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="p-2 hover:bg-[#F0F4F7] transition-colors rounded-full text-[#3C608A]">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<div class="h-8 w-8 rounded-full overflow-hidden bg-surface-container-high border-2 border-primary-container">
+<img alt="User profile" class="w-full h-full object-cover" data-alt="Professional headshot of a workshop manager in a clean office environment, soft daylighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCzS5innboUSknkTvwkEcLGpm4DY7hd90wj7wdUpTDB5tecXfjgKH4qu0gIwxfpEOHAllh2ExZ-fC2MJnP-pzM_FY7XS0eF82c_bH8rUp7l7vmliKkVRJeCNkhlbcuAybmlxnej8xv5izVtjWROae0oiSaficTgGNEldXxkK0oi2Unv8z-PMzgj0Et52SVb4fiewJSiEbBMN-kn4ZWQGAi1H34QU8mFmN41Nt8aVPmJS6nREhuKLZiihEBvEf2KZR1cc_Civr4t3_Z9"/>
+</div>
+</div>
+</header>
+<!-- Page Header -->
+<div class="px-10 py-8">
+<div class="flex justify-between items-end">
+<div>
+<h2 class="text-2xl font-bold tracking-tight text-on-surface">Workshop Kanban</h2>
+<p class="text-on-surface-variant body-md mt-1">Manage active device repairs and technician assignments.</p>
+</div>
+<div class="flex gap-3">
+<button class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-surface-container-high text-on-surface hover:bg-surface-container-highest transition-colors">
+                        Filters
+                    </button>
+<button class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-primary to-primary-dim text-on-primary shadow-lg shadow-primary/10">
+                        + New Entry
+                    </button>
+</div>
+</div>
+</div>
+<!-- Kanban Board Surface -->
+<div class="flex-1 px-10 pb-10 overflow-x-auto">
+<div class="flex gap-8 h-full min-w-max pb-4">
+<!-- Column: Queue -->
+<div class="w-80 flex flex-col gap-4">
+<div class="flex items-center justify-between px-2">
+<div class="flex items-center gap-2">
+<span class="label-md uppercase tracking-wider text-on-surface-variant">Queue</span>
+<span class="bg-surface-container-highest text-on-surface px-2 py-0.5 rounded-full text-[10px] font-bold">3</span>
+</div>
+<span class="material-symbols-outlined text-outline-variant text-sm">more_horiz</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex-1 space-y-4">
+<!-- Card 1 -->
+<div class="bg-surface-container-lowest p-4 rounded-xl shadow-sm border border-outline-variant/10 hover:shadow-md transition-shadow cursor-grab">
+<div class="flex justify-between items-start mb-3">
+<span class="bg-tertiary-container text-on-tertiary-container text-[10px] px-2 py-0.5 rounded-full font-bold">NORMAL</span>
+<span class="text-[10px] text-on-surface-variant font-mono">#SRV-1024</span>
+</div>
+<h4 class="font-semibold text-on-surface text-sm">Ahmad Sulaiman</h4>
+<p class="text-xs text-on-surface-variant mt-1">MacBook Pro M2 - Liquid Damage</p>
+<div class="mt-4 flex items-center justify-between pt-4 border-t border-surface-container">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-[14px]">person_off</span>
+</div>
+<span class="text-[10px] text-on-surface-variant">Unassigned</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-sm">schedule</span>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="bg-surface-container-lowest p-4 rounded-xl shadow-sm border border-outline-variant/10 hover:shadow-md transition-shadow cursor-grab">
+<div class="flex justify-between items-start mb-3">
+<span class="bg-error-container text-on-error-container text-[10px] px-2 py-0.5 rounded-full font-bold">URGENT</span>
+<span class="text-[10px] text-on-surface-variant font-mono">#SRV-1028</span>
+</div>
+<h4 class="font-semibold text-on-surface text-sm">Sarah Jenkins</h4>
+<p class="text-xs text-on-surface-variant mt-1">iPhone 14 - Battery Replacement</p>
+<div class="mt-4 flex items-center justify-between pt-4 border-t border-surface-container">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Portrait of a young male technician in a blue uniform with short dark hair" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB_ebp5m1zUyOz0y4xXLCwnoc9poHhuhlZi7Yw9ljn5dreX2nm_9LJh0MKAVMExRZv9DuIjQcfBV_lIkH5_MEeB_DhydqaV_14mpDpqACXqQ8W9CgSwxDIiT1QwCcn0jOOGkmV9-3Dr3E1pBuLGg48nPsr5Ns3MEz3g4h3c02WxCzxo605ZeBKJh0DP1ZGXYi8OkCbGJgsJ-S8kxRj3q0ynIPDmU8i4YvGn4lvqqtOfzK6-bA1kIIAAGpdkJBfmhmtjxT8CR41XKmDT"/>
+</div>
+<span class="text-[10px] font-medium">Budi Santoso</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-sm">schedule</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: Diagnosis -->
+<div class="w-80 flex flex-col gap-4">
+<div class="flex items-center justify-between px-2">
+<div class="flex items-center gap-2">
+<span class="label-md uppercase tracking-wider text-on-surface-variant">Diagnosis</span>
+<span class="bg-surface-container-highest text-on-surface px-2 py-0.5 rounded-full text-[10px] font-bold">1</span>
+</div>
+<span class="material-symbols-outlined text-outline-variant text-sm">more_horiz</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex-1 space-y-4">
+<div class="bg-surface-container-lowest p-4 rounded-xl shadow-sm border border-outline-variant/10 hover:shadow-md transition-shadow cursor-grab">
+<div class="flex justify-between items-start mb-3">
+<span class="bg-secondary-container text-on-secondary-container text-[10px] px-2 py-0.5 rounded-full font-bold">LOW</span>
+<span class="text-[10px] text-on-surface-variant font-mono">#SRV-1031</span>
+</div>
+<h4 class="font-semibold text-on-surface text-sm">Michael Chen</h4>
+<p class="text-xs text-on-surface-variant mt-1">Asus ROG - Random Shutdown</p>
+<div class="mt-4 flex items-center justify-between pt-4 border-t border-surface-container">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Close up portrait of an experienced technician in focus against a workshop background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAvBQykBIDvnsRO0I3l9fGcjial5Q7PpR_xgYSHoIAUpe8Vqejgg_6U5WH9uIFBMeWkOg-VLCkFY33C0ZsbDJP8znmfLlJXtPmMwU6UPm3PPpztRtcVZ6GSojBnnhwrvI1XVcQWZve3lUTAU4y4GxtNWxu81ULZ0tghaP2ugZ1kXE3EWnyYKrwU58u1fEAJw_BH3asqORDgZsBL8t3Twp85H6kBQR8tUKacOSfJoKk_nJZNTov2wy7C5k3a6mXhI1QcIvEGXiaZncck"/>
+</div>
+<span class="text-[10px] font-medium">Hendro W.</span>
+</div>
+<div class="flex items-center gap-1 text-[10px] text-[#3C608A] font-bold">
+<span class="material-symbols-outlined text-[14px]">magnification_small</span>
+<span>ANALYZING</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: Waiting Parts -->
+<div class="w-80 flex flex-col gap-4">
+<div class="flex items-center justify-between px-2">
+<div class="flex items-center gap-2">
+<span class="label-md uppercase tracking-wider text-on-surface-variant">Waiting Parts</span>
+<span class="bg-surface-container-highest text-on-surface px-2 py-0.5 rounded-full text-[10px] font-bold">2</span>
+</div>
+<span class="material-symbols-outlined text-outline-variant text-sm">more_horiz</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex-1 space-y-4">
+<div class="bg-surface-container-lowest p-4 rounded-xl shadow-sm border border-outline-variant/10 opacity-80 hover:opacity-100 transition-opacity cursor-grab border-l-4 border-tertiary">
+<div class="flex justify-between items-start mb-3">
+<span class="bg-tertiary-container text-on-tertiary-container text-[10px] px-2 py-0.5 rounded-full font-bold">NORMAL</span>
+<span class="text-[10px] text-on-surface-variant font-mono">#SRV-1015</span>
+</div>
+<h4 class="font-semibold text-on-surface text-sm">Jessica Miller</h4>
+<p class="text-xs text-on-surface-variant mt-1">iPad Air - Screen Cracked</p>
+<div class="mt-3 bg-surface-container text-[10px] p-2 rounded-lg text-on-tertiary-container flex items-center gap-2">
+<span class="material-symbols-outlined text-[14px]">inventory</span>
+<span>Part: LCD Panel (On Delivery)</span>
+</div>
+<div class="mt-4 flex items-center justify-between pt-4 border-t border-surface-container">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Portrait of a female repair specialist with glasses and a professional smile" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCrX8TTeGaEZrg-Vl3vra3QMbJymLVSl0xLcDif4aSHjwGKrCIFHULXNfX3ljU4Bq23tJhum6SxG6rxhTtaCXWRPA1hDQo1ff53O81dYl1LLPAe1dAYeTENTcR0_wpddva-Z0kH7pVqU7CTKnmvcXS-z6zfgfWCzgf426QozovXfMkcFrPH5FXygb-geKM-FzCd7uqCcdKA3ZWytjtgGKmTrnZtNS0QwpaN38mnU-5AKA_E-BG-T8rzR-wUX1Z64Jevv2VaEMDxGMiM"/>
+</div>
+<span class="text-[10px] font-medium">Rina Sari</span>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-4 rounded-xl shadow-sm border border-outline-variant/10 opacity-80 hover:opacity-100 transition-opacity cursor-grab border-l-4 border-tertiary">
+<div class="flex justify-between items-start mb-3">
+<span class="bg-error-container text-on-error-container text-[10px] px-2 py-0.5 rounded-full font-bold">URGENT</span>
+<span class="text-[10px] text-on-surface-variant font-mono">#SRV-0988</span>
+</div>
+<h4 class="font-semibold text-on-surface text-sm">Deni Irawan</h4>
+<p class="text-xs text-on-surface-variant mt-1">Dell XPS 13 - Motherboard Repair</p>
+<div class="mt-3 bg-error/10 text-[10px] p-2 rounded-lg text-error flex items-center gap-2">
+<span class="material-symbols-outlined text-[14px]">warning</span>
+<span>Out of stock: IC Chip #882</span>
+</div>
+<div class="mt-4 flex items-center justify-between pt-4 border-t border-surface-container">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Portrait of a young male technician in a blue uniform" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAc_CzUmUp6Xrr_SOHZ4F4_Qkb-W41QwMsSjDPzP0tX45QFufzPEJaggDhjVNkxLuPcT8lwCxFcuRLlvtttesix5fLA4rNI-7ySGv1mjfXNptcrsHJ4BJHzGCBK-35ANkJOZ3nEULAzkbARJinLngu681KzaljCcBjCLWdoz6NajGmlCKWVKjumUsLnHO9Gxw0oXBaXHXZle6W2Zs2Za6GfVbKYOI3mIUKyJL3yDFs5NbaspViLzN_1u9Dug8aZ-jcZF-4bIAK7umcg"/>
+</div>
+<span class="text-[10px] font-medium">Budi Santoso</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: In Progress -->
+<div class="w-80 flex flex-col gap-4">
+<div class="flex items-center justify-between px-2">
+<div class="flex items-center gap-2">
+<span class="label-md uppercase tracking-wider text-on-surface-variant">In Progress</span>
+<span class="bg-primary text-on-primary px-2 py-0.5 rounded-full text-[10px] font-bold shadow-lg shadow-primary/20">2</span>
+</div>
+<span class="material-symbols-outlined text-outline-variant text-sm">more_horiz</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex-1 space-y-4">
+<div class="bg-surface-container-lowest p-4 rounded-xl shadow-sm border-2 border-primary cursor-grab">
+<div class="flex justify-between items-start mb-3">
+<span class="bg-tertiary-container text-on-tertiary-container text-[10px] px-2 py-0.5 rounded-full font-bold">NORMAL</span>
+<span class="text-[10px] text-on-surface-variant font-mono">#SRV-1002</span>
+</div>
+<h4 class="font-semibold text-on-surface text-sm">Kevin Utama</h4>
+<p class="text-xs text-on-surface-variant mt-1">PlayStation 5 - Cleaning &amp; Paste</p>
+<div class="mt-4">
+<div class="flex justify-between text-[10px] mb-1">
+<span class="font-bold text-primary">REPAIR STATUS</span>
+<span class="text-on-surface-variant">75%</span>
+</div>
+<div class="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-3/4"></div>
+</div>
+</div>
+<div class="mt-4 flex items-center justify-between pt-4 border-t border-surface-container">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Portrait of a female repair specialist" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAL7JTxIMF0pVY9fURj_-PnfqLq9RwtzrpKw0059aqVP0jSPY64MY9qt-Zs8IX8Yqe9gieiVBv7GBfPzb_6QiMj6TmC5sKIeLfXywMO2CNGOFrnCQk3upG_aX477w0mXjCLMIurn2AD4PnwTyjl3m6CAXm-TNmQR6pVc0dZSOKJ9I1GcDr03mub4duosvC08vRLEqM9ArkH-fHVLdM2Jv6N6sTa9tRruPIE0k67tf04l-NfVYVBdZPDp-lNTgabqRQrVfRHPwz2Y2i8"/>
+</div>
+<span class="text-[10px] font-medium">Rina Sari</span>
+</div>
+<span class="material-symbols-outlined text-primary text-sm">construction</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-4 rounded-xl shadow-sm border border-outline-variant/10 cursor-grab">
+<div class="flex justify-between items-start mb-3">
+<span class="bg-error-container text-on-error-container text-[10px] px-2 py-0.5 rounded-full font-bold">URGENT</span>
+<span class="text-[10px] text-on-surface-variant font-mono">#SRV-1040</span>
+</div>
+<h4 class="font-semibold text-on-surface text-sm">Wayan Agus</h4>
+<p class="text-xs text-on-surface-variant mt-1">Samsung S23 Ultra - Data Recovery</p>
+<div class="mt-4 flex items-center justify-between pt-4 border-t border-surface-container">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Portrait of an experienced technician" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCSgpdICZK5F2DfQEJQPox0wrisY0zSunhEWqYskokxos1f1l0cH18MfzyZUXzfFuQdWt6oSVevS7IuHCF_3ekEQauBHMc6YPugi9yDOE_cyTrXiOv8UQM3WpyXmD16O5BRZM8MwJa2A75nV4qQs4X4rFPE4erTZ5FPYbRxP3CmElAq4FXUa993ElfGuyZk4RE6MsnH4N4i7sFSsPuM5gnAwdGAnp_szL4alci5vSvcz3UFw4cnf9kkPiwNHqL7w2fp-rApdmkCMsF1"/>
+</div>
+<span class="text-[10px] font-medium">Hendro W.</span>
+</div>
+<span class="material-symbols-outlined text-primary text-sm">memory</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Contextual FAB - Hidden on Kanban Details but visible on Overview -->
+<div class="fixed bottom-8 right-8">
+<button class="w-14 h-14 rounded-2xl bg-primary text-on-primary shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-2xl">add</span>
+</button>
+</div>
+</body></html>

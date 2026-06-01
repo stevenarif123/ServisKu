@@ -1,0 +1,50 @@
+# ServisKu - Apache Security Configuration
+
+# ── Proteksi folder sensitif ────────────────────────────────────────────────
+<FilesMatch "\.(db|sqlite|sqlite3|log|env|sh|bat)$">
+    Order deny,allow
+    Deny from all
+</FilesMatch>
+
+# Blokir akses langsung ke folder database, includes, cron, backups
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Izinkan hanya endpoint backup manual tertentu (dilindungi auth di script)
+    RewriteRule ^cron/backup-db\.php$ - [L]
+
+    # Blokir akses ke folder sensitif
+    RewriteRule ^(database|includes|cron|backups|vendor)/ - [F,L]
+
+    # Blokir akses ke file yang dimulai dengan titik (.htaccess, .env, dll)
+    RewriteRule ^\..*$ - [F,L]
+</IfModule>
+
+# ── Security Headers ─────────────────────────────────────────────────────────
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# ── PHP Settings ─────────────────────────────────────────────────────────────
+<IfModule mod_php.c>
+    php_value upload_max_filesize 10M
+    php_value post_max_size 12M
+    php_value memory_limit 128M
+    php_value max_execution_time 60
+</IfModule>
+
+# ── Disable Directory Listing ─────────────────────────────────────────────────
+Options -Indexes
+
+# ── Cache Static Assets ───────────────────────────────────────────────────────
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+</IfModule>

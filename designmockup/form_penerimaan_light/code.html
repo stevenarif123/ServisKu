@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Form Penerimaan Servis - ServisKu</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "secondary-fixed": "#e1e2e8",
+                        "on-secondary-fixed-variant": "#595c61",
+                        "tertiary-fixed": "#dbdefe",
+                        "surface-dim": "#cfdce3",
+                        "primary-fixed-dim": "#b9d7ff",
+                        "outline-variant": "#a9b4b9",
+                        "surface-bright": "#f7f9fb",
+                        "on-primary-fixed-variant": "#395e87",
+                        "on-error": "#fff7f6",
+                        "on-tertiary": "#faf8ff",
+                        "tertiary": "#5a5d78",
+                        "surface-container-low": "#f0f4f7",
+                        "secondary-container": "#e1e2e8",
+                        "inverse-on-surface": "#9a9d9f",
+                        "surface-container-lowest": "#ffffff",
+                        "on-secondary": "#f7f9ff",
+                        "error": "#9f403d",
+                        "inverse-surface": "#0b0f10",
+                        "on-secondary-fixed": "#3d3f44",
+                        "inverse-primary": "#a5c9f8",
+                        "on-surface-variant": "#566166",
+                        "on-tertiary-fixed": "#383c55",
+                        "on-tertiary-container": "#4b4e69",
+                        "secondary": "#5c5f64",
+                        "surface-variant": "#d9e4ea",
+                        "on-primary-fixed": "#194169",
+                        "surface": "#f7f9fb",
+                        "surface-tint": "#3c608a",
+                        "on-primary-container": "#2f547c",
+                        "on-primary": "#f5f7ff",
+                        "surface-container-high": "#e1e9ee",
+                        "on-secondary-container": "#4f5257",
+                        "surface-container": "#e8eff3",
+                        "secondary-fixed-dim": "#d3d4da",
+                        "tertiary-dim": "#4e516c",
+                        "surface-container-highest": "#d9e4ea",
+                        "tertiary-container": "#dbdefe",
+                        "primary": "#3c608a",
+                        "primary-container": "#d2e4ff",
+                        "secondary-dim": "#505358",
+                        "primary-fixed": "#d2e4ff",
+                        "background": "#f7f9fb",
+                        "primary-dim": "#2f547d",
+                        "on-surface": "#2a3439",
+                        "on-background": "#2a3439",
+                        "tertiary-fixed-dim": "#cdd0ef",
+                        "error-dim": "#4e0309",
+                        "outline": "#717c82",
+                        "on-error-container": "#752121",
+                        "error-container": "#fe8983",
+                        "on-tertiary-fixed-variant": "#545873"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "fontFamily": {
+                        "headline": ["Inter"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .step-active { color: #3c608a; font-weight: 700; }
+        .step-inactive { color: #566166; }
+    </style>
+</head>
+<body class="bg-surface text-on-surface antialiased">
+<!-- Side Navigation Shell -->
+<aside class="h-screen w-64 fixed left-0 top-0 bg-surface-container-low border-r border-transparent flex flex-col py-8 z-50">
+<div class="px-6 mb-10">
+<h1 class="text-xl font-bold tracking-tighter text-primary">ServisKu</h1>
+<p class="text-[0.75rem] text-on-surface-variant font-medium">Service Management</p>
+</div>
+<nav class="flex-1 space-y-1">
+<a class="group flex items-center space-x-3 px-6 py-4 hover:bg-surface-container-lowest/30 transition-all text-on-surface/70" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="text-[0.875rem]">Dashboard</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 text-primary font-bold border-r-4 border-primary bg-surface-container-lowest/50 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="add_box">add_box</span>
+<span class="text-[0.875rem]">Service Intake</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 hover:bg-surface-container-lowest/30 transition-all text-on-surface/70" href="#">
+<span class="material-symbols-outlined" data-icon="view_kanban">view_kanban</span>
+<span class="text-[0.875rem]">Workshop</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 hover:bg-surface-container-lowest/30 transition-all text-on-surface/70" href="#">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span class="text-[0.875rem]">Cashier</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 hover:bg-surface-container-lowest/30 transition-all text-on-surface/70" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span class="text-[0.875rem]">Inventory</span>
+</a>
+</nav>
+<div class="mt-auto pt-6 border-t border-outline-variant/10">
+<a class="group flex items-center space-x-3 px-6 py-4 hover:bg-surface-container-lowest/30 transition-all text-on-surface/70" href="#">
+<span class="material-symbols-outlined" data-icon="help">help</span>
+<span class="text-[0.875rem]">Support</span>
+</a>
+<a class="group flex items-center space-x-3 px-6 py-4 hover:bg-surface-container-lowest/30 transition-all text-on-surface/70" href="#">
+<span class="material-symbols-outlined" data-icon="logout">logout</span>
+<span class="text-[0.875rem]">Log Out</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="ml-64 min-h-screen p-8 lg:p-12">
+<!-- Header & Stepper -->
+<header class="max-w-6xl mx-auto mb-12">
+<div class="flex justify-between items-end mb-10">
+<div>
+<h2 class="text-2xl font-semibold tracking-tight text-on-surface">Service Intake Form</h2>
+<p class="text-on-surface-variant text-sm mt-1">Record new device arrival and diagnostic baseline.</p>
+</div>
+<div class="text-right">
+<span class="block text-[0.75rem] font-bold text-primary uppercase tracking-widest">Entry ID</span>
+<span class="text-lg font-mono font-medium text-on-surface-variant">#SRV-2024-0892</span>
+</div>
+</div>
+<!-- Stepper UI -->
+<div class="flex items-center space-x-4 max-w-3xl">
+<div class="flex items-center space-x-2 step-inactive">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold">1</div>
+<span class="text-xs font-bold uppercase tracking-wider">Customer</span>
+</div>
+<div class="h-[1px] w-8 bg-outline-variant/30"></div>
+<div class="flex items-center space-x-2 step-inactive">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold">2</div>
+<span class="text-xs font-bold uppercase tracking-wider">Device</span>
+</div>
+<div class="h-[1px] w-8 bg-outline-variant/30"></div>
+<div class="flex items-center space-x-2 step-active">
+<div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold">3</div>
+<span class="text-xs font-bold uppercase tracking-wider">Checklist</span>
+</div>
+<div class="h-[1px] w-8 bg-outline-variant/30"></div>
+<div class="flex items-center space-x-2 step-inactive">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold">4</div>
+<span class="text-xs font-bold uppercase tracking-wider">Signature</span>
+</div>
+</div>
+</header>
+<!-- Form Content - Editorial Layout -->
+<section class="max-w-6xl mx-auto grid grid-cols-12 gap-8">
+<!-- Left Column: Specs & Evidence -->
+<div class="col-span-12 lg:col-span-7 space-y-8">
+<!-- Device Details Card -->
+<div class="bg-surface-container-lowest rounded-xl p-8 border border-outline-variant/10">
+<h3 class="text-sm font-bold uppercase tracking-widest text-primary mb-6">Device Specifications</h3>
+<div class="grid grid-cols-2 gap-6">
+<div class="space-y-1">
+<label class="block text-[0.7rem] font-bold text-on-surface-variant uppercase tracking-wider">Device Type</label>
+<input class="w-full bg-surface-container-low border-none rounded-lg text-sm focus:ring-0 text-on-surface/80" readonly="" type="text" value="Smartphone"/>
+</div>
+<div class="space-y-1">
+<label class="block text-[0.7rem] font-bold text-on-surface-variant uppercase tracking-wider">Model Name</label>
+<input class="w-full bg-surface-container-low border-none rounded-lg text-sm focus:ring-0 text-on-surface/80" readonly="" type="text" value="iPhone 15 Pro Max"/>
+</div>
+<div class="space-y-1">
+<label class="block text-[0.7rem] font-bold text-on-surface-variant uppercase tracking-wider">Serial Number / IMEI</label>
+<input class="w-full bg-surface-container-low border-none rounded-lg text-sm focus:ring-0 text-on-surface/80" readonly="" type="text" value="IMEI-9821-0021-3321"/>
+</div>
+<div class="space-y-1">
+<label class="block text-[0.7rem] font-bold text-on-surface-variant uppercase tracking-wider">Color / Finish</label>
+<input class="w-full bg-surface-container-low border-none rounded-lg text-sm focus:ring-0 text-on-surface/80" readonly="" type="text" value="Natural Titanium"/>
+</div>
+</div>
+</div>
+<!-- Visual Evidence Card -->
+<div class="bg-surface-container-lowest rounded-xl p-8 border border-outline-variant/10">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-sm font-bold uppercase tracking-widest text-primary">Visual Evidence</h3>
+<button class="flex items-center space-x-2 text-primary text-xs font-bold uppercase hover:opacity-80 transition-opacity">
+<span class="material-symbols-outlined text-sm" data-icon="add_a_photo">add_a_photo</span>
+<span>Upload Photo</span>
+</button>
+</div>
+<div class="grid grid-cols-3 gap-4">
+<div class="aspect-square bg-surface-container-low rounded-lg overflow-hidden relative group cursor-pointer">
+<img alt="iphone inspection" class="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 transition-all" data-alt="close-up view of a titanium smartphone showing minor scratches on the side bezel under neutral studio lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBIJUVMo8lU-BoRu2ftm6Ja-VfeBqKlKhdw-7wvxTqCvjNuyUvEg71HjfwkwIXvKE3jI7oUjSa3ARi6C6665MuxswHIYmJG2TITDEELFekwjPUN-nKRFDHaq5yR1NPew1KL31LapLb9PIrwoUnuCThf5wjKPfBkWiee_fx4WsfcxDAYzy13YoQIbPJSrIYnDgys6QxNVsQyAhCORZGsdAiTVrQd84r01LVcX0WUQZPtX6QkZvmDvwbiBLtFOOyuAXQ-oHpDuAEo4J9z"/>
+<div class="absolute inset-0 bg-on-surface/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-on-primary" data-icon="zoom_in">zoom_in</span>
+</div>
+<div class="absolute bottom-2 left-2 px-2 py-1 bg-surface/80 backdrop-blur-sm rounded text-[10px] font-bold text-on-surface uppercase">Front</div>
+</div>
+<div class="aspect-square bg-surface-container-low rounded-lg overflow-hidden relative group cursor-pointer">
+<img alt="iphone inspection back" class="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 transition-all" data-alt="rear view of a smartphone on a clean technician workbench showing glass back and camera module" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA23J0wEsPiLarIMbTFIo_ePWgvEcdydBHn6Lh3BP2Dw-nHwDvocKlbW9u8VVRawj6zfCqNikwpQc-RnVjCt0AaU48kwsUsFZZm88i-EiTZdXybWBoU5b1pbbREbr5dN3He_9hAtZsC2VTYamipq3lJVdyvFDDvnGZn2sqMwKyeFV5xV0L7YAuaKthxkeucX_RjCv0JkbGNNkhzOiAzvs6q-kPW45wc8DfsRG0iqWFIiaRIqgeRly8Gugk_XVTJJ3qeT_MwrJW-WRrG"/>
+<div class="absolute bottom-2 left-2 px-2 py-1 bg-surface/80 backdrop-blur-sm rounded text-[10px] font-bold text-on-surface uppercase">Back</div>
+</div>
+<div class="aspect-square border-2 border-dashed border-outline-variant/30 rounded-lg flex flex-col items-center justify-center text-on-surface-variant/40">
+<span class="material-symbols-outlined text-3xl mb-2" data-icon="photo_camera">photo_camera</span>
+<span class="text-[10px] font-bold uppercase">Add view</span>
+</div>
+</div>
+<div class="mt-6">
+<label class="block text-[0.7rem] font-bold text-on-surface-variant uppercase tracking-wider mb-2">Initial Diagnostic Notes</label>
+<textarea class="w-full bg-surface-container-low border-none rounded-lg text-sm focus:ring-0 p-4 text-on-surface/80 h-32" placeholder="Describe major visible damage or reported issues..."></textarea>
+</div>
+</div>
+</div>
+<!-- Right Column: Physical Checklist -->
+<div class="col-span-12 lg:col-span-5">
+<div class="bg-surface-container-high rounded-xl p-8 sticky top-24">
+<h3 class="text-sm font-bold uppercase tracking-widest text-primary mb-8">Physical Condition Checklist</h3>
+<div class="space-y-6">
+<!-- Checklist Item -->
+<div class="flex items-start justify-between group">
+<div class="flex items-center space-x-3">
+<span class="material-symbols-outlined text-on-surface-variant/50 group-hover:text-primary transition-colors" data-icon="screen_rotation">screen_rotation</span>
+<span class="text-sm font-medium text-on-surface/80">Screen / LCD Integrity</span>
+</div>
+<div class="flex bg-surface-container-lowest p-1 rounded-full border border-outline-variant/10 shadow-sm">
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase bg-primary text-on-primary">OK</button>
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase text-on-surface-variant/60 hover:bg-surface-container">NG</button>
+</div>
+</div>
+<div class="flex items-start justify-between group">
+<div class="flex items-center space-x-3">
+<span class="material-symbols-outlined text-on-surface-variant/50 group-hover:text-primary transition-colors" data-icon="power_settings_new">power_settings_new</span>
+<span class="text-sm font-medium text-on-surface/80">Power &amp; Volume Buttons</span>
+</div>
+<div class="flex bg-surface-container-lowest p-1 rounded-full border border-outline-variant/10 shadow-sm">
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase text-on-surface-variant/60 hover:bg-surface-container">OK</button>
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase bg-error text-on-primary">NG</button>
+</div>
+</div>
+<div class="flex items-start justify-between group">
+<div class="flex items-center space-x-3">
+<span class="material-symbols-outlined text-on-surface-variant/50 group-hover:text-primary transition-colors" data-icon="charging_station">charging_station</span>
+<span class="text-sm font-medium text-on-surface/80">Charging Port Condition</span>
+</div>
+<div class="flex bg-surface-container-lowest p-1 rounded-full border border-outline-variant/10 shadow-sm">
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase bg-primary text-on-primary">OK</button>
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase text-on-surface-variant/60 hover:bg-surface-container">NG</button>
+</div>
+</div>
+<div class="flex items-start justify-between group">
+<div class="flex items-center space-x-3">
+<span class="material-symbols-outlined text-on-surface-variant/50 group-hover:text-primary transition-colors" data-icon="camera">camera</span>
+<span class="text-sm font-medium text-on-surface/80">Camera Lens Scratch</span>
+</div>
+<div class="flex bg-surface-container-lowest p-1 rounded-full border border-outline-variant/10 shadow-sm">
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase bg-primary text-on-primary">OK</button>
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase text-on-surface-variant/60 hover:bg-surface-container">NG</button>
+</div>
+</div>
+<div class="flex items-start justify-between group">
+<div class="flex items-center space-x-3">
+<span class="material-symbols-outlined text-on-surface-variant/50 group-hover:text-primary transition-colors" data-icon="speaker">speaker</span>
+<span class="text-sm font-medium text-on-surface/80">Audio / Speaker Test</span>
+</div>
+<div class="flex bg-surface-container-lowest p-1 rounded-full border border-outline-variant/10 shadow-sm">
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase text-on-surface-variant/60 hover:bg-surface-container">OK</button>
+<button class="px-3 py-1 rounded-full text-[10px] font-bold uppercase text-on-surface-variant/60 hover:bg-surface-container">NG</button>
+</div>
+</div>
+</div>
+<div class="mt-12 pt-8 border-t border-outline-variant/20">
+<div class="flex items-center justify-between mb-4">
+<p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Summary</p>
+<span class="px-3 py-1 bg-primary/10 text-primary text-[10px] font-bold rounded-full">4 OK / 1 NG</span>
+</div>
+<p class="text-sm text-on-surface/60 leading-relaxed italic">
+                            Device shows major damage on physical power button; other components appear normal on external inspection.
+                        </p>
+</div>
+<div class="mt-8 flex flex-col space-y-3">
+<button class="w-full bg-gradient-to-r from-primary to-primary-dim text-on-primary py-4 rounded-xl font-bold text-sm tracking-wide shadow-xl shadow-primary/10 hover:translate-y-[-1px] active:scale-95 transition-all">
+                            Proceed to Signature
+                        </button>
+<button class="w-full bg-surface-container-high text-on-surface/60 py-4 rounded-xl font-bold text-sm tracking-wide hover:bg-surface-container transition-all">
+                            Save as Draft
+                        </button>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- FAB for quick notes - Contextual suppression not applicable here as it's a primary dashboard intent -->
+<button class="fixed bottom-8 right-8 w-14 h-14 bg-primary text-on-primary rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-90 transition-transform z-50">
+<span class="material-symbols-outlined" data-icon="edit_note">edit_note</span>
+</button>
+</body></html>

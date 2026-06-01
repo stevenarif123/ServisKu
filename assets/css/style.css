@@ -1,0 +1,130 @@
+/* ==========================================================================
+   ServisKu — Global Styles (Tailwind Migration Complete)
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+/* ── Custom Utilities Preserved for Specific use-cases ── */
+.print-only {
+  display: none !important;
+}
+
+@media print {
+  .print-only {
+    display: block !important;
+  }
+}
+
+/* Base resets are handled by Tailwind CSS preflight */
+
+/* ── Workshop Kanban Scroll UX ── */
+.kanban-scroll-container {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable both-edges;
+}
+
+.kanban-scroll-track {
+  width: max-content;
+  min-width: max-content;
+  padding-left: 1rem;
+  padding-right: 1.75rem;
+}
+
+@media (min-width: 768px) {
+  .kanban-scroll-track {
+    padding-left: 2rem;
+    padding-right: 2.75rem;
+  }
+}
+
+.kanban-scroll-container.is-panning,
+.kanban-scroll-container.is-panning * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.kanban-scroll-container::-webkit-scrollbar {
+  height: 10px;
+}
+
+.kanban-scroll-container::-webkit-scrollbar-thumb {
+  background-color: rgba(113, 124, 130, 0.45);
+  border-radius: 999px;
+}
+
+.kanban-scroll-container::-webkit-scrollbar-track {
+  background: rgba(113, 124, 130, 0.14);
+}
+
+/* ── Autocomplete Search Results ── */
+.autocomplete-list {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px);
+  transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+  max-height: 0;
+  overflow: hidden;
+}
+
+.autocomplete-list.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.autocomplete-item {
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(113, 124, 130, 0.12);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  user-select: none;
+}
+
+.autocomplete-item:last-child {
+  border-bottom: none;
+}
+
+.autocomplete-item:hover {
+  background-color: var(--primary-fixed, #e8f0fe);
+}
+
+.autocomplete-item.text-muted {
+  color: var(--on-surface-variant, #717c82);
+  text-align: center;
+  padding: 16px;
+  font-size: 0.875rem;
+}
+
+.autocomplete-section-title {
+  padding: 10px 16px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--on-surface-variant, #717c82);
+  background-color: var(--surface-container-low, #f4f6f8);
+  border-top: 1px solid rgba(113, 124, 130, 0.12);
+  border-bottom: 1px solid rgba(113, 124, 130, 0.12);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ── Autocomplete scrollbar ── */
+.autocomplete-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.autocomplete-list::-webkit-scrollbar-thumb {
+  background-color: rgba(113, 124, 130, 0.35);
+  border-radius: 999px;
+}
+
+.autocomplete-list::-webkit-scrollbar-track {
+  background: transparent;
+}

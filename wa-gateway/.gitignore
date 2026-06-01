@@ -1,0 +1,17 @@
+# WhatsApp session credentials (sensitive - never commit)
+.sessions/
+
+# Environment variables (contains secrets)
+.env
+
+# Log files
+logs/
+
+# Node.js dependencies
+node_modules/
+
+# PID file directory
+.run/
+
+# Temporary media files
+media/

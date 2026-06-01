@@ -1,0 +1,264 @@
+/* ==========================================================================
+   ServisKu — Print Styles (A4 Browser Print)
+   ========================================================================== */
+
+@media print {
+  /* Reset untuk print */
+  * { box-sizing: border-box; }
+
+  body {
+    background: white !important;
+    color: black !important;
+    font-family: 'Inter', Arial, sans-serif;
+    font-size: 12pt;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Sembunyikan elemen non-print */
+  .sidebar,
+  .topbar,
+  .page-header .btn,
+  .topbar-actions,
+  .modal-backdrop,
+  .toast-container,
+  #toast-container,
+  .btn-print-trigger,
+  .no-print,
+  nav, footer { display: none !important; }
+
+  /* Konten utama full width saat print */
+  .main-content { margin-left: 0 !important; }
+  .page-content { padding: 0 !important; }
+
+  /* ── Nota / Invoice Print Layout ── */
+  .print-page {
+    width: 100%;
+    max-width: 100%;
+    background: white;
+    color: black;
+    padding: 0;
+    margin: 0;
+  }
+
+  .nota-header {
+    text-align: center;
+    border-bottom: 2px solid black;
+    padding-bottom: 10pt;
+    margin-bottom: 10pt;
+  }
+
+  .nota-header .shop-name {
+    font-size: 16pt;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .nota-header .shop-address,
+  .nota-header .shop-phone {
+    font-size: 9pt;
+    color: #444;
+    margin-top: 2pt;
+  }
+
+  .nota-title {
+    text-align: center;
+    font-size: 12pt;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    background: #000;
+    color: white;
+    padding: 5pt 0;
+    margin: 8pt 0;
+  }
+
+  .nota-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4pt;
+    font-size: 9pt;
+    margin-bottom: 10pt;
+  }
+
+  .nota-meta .meta-row {
+    display: flex;
+    gap: 4pt;
+  }
+
+  .nota-meta .meta-key {
+    font-weight: 600;
+    min-width: 90pt;
+    color: #333;
+  }
+
+  .nota-section-title {
+    font-weight: 700;
+    font-size: 9pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 2pt;
+    margin: 8pt 0 4pt;
+    color: #000;
+  }
+
+  .nota-checklist {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2pt 8pt;
+    font-size: 8pt;
+  }
+
+  .nota-checklist .check-item {
+    display: flex;
+    align-items: center;
+    gap: 3pt;
+  }
+
+  .nota-checklist .check-item::before {
+    content: '☐';
+    font-size: 10pt;
+  }
+
+  .nota-checklist .check-baik::before       { content: '✓'; }
+  .nota-checklist .check-rusak::before      { content: '✗'; }
+  .nota-checklist .check-tidak_ada::before  { content: '—'; }
+
+  /* Tabel biaya */
+  .nota-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+    margin: 6pt 0;
+  }
+
+  .nota-table th {
+    background: #000;
+    color: white;
+    padding: 4pt 6pt;
+    text-align: left;
+    font-size: 8pt;
+    font-weight: 700;
+  }
+
+  .nota-table td {
+    padding: 3pt 6pt;
+    border-bottom: 0.5pt solid #ddd;
+    vertical-align: top;
+  }
+
+  .nota-table .total-row td {
+    border-top: 1.5pt solid black;
+    font-weight: 700;
+    font-size: 10pt;
+    padding-top: 5pt;
+  }
+
+  .nota-table td:last-child, .nota-table th:last-child {
+    text-align: right;
+  }
+
+  /* Signature area */
+  .nota-signatures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20pt;
+    margin-top: 12pt;
+    page-break-inside: avoid;
+  }
+
+  .nota-sig-box {
+    text-align: center;
+    font-size: 8pt;
+  }
+
+  .nota-sig-box .sig-title {
+    font-weight: 600;
+    margin-bottom: 2pt;
+    border-bottom: 1px solid #aaa;
+    padding-bottom: 2pt;
+  }
+
+  .nota-sig-box .sig-area {
+    height: 50pt;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 4pt 0;
+  }
+
+  .nota-sig-box .sig-area img {
+    max-height: 50pt;
+    max-width: 100%;
+  }
+
+  .nota-sig-box .sig-name {
+    border-top: 1pt solid #000;
+    padding-top: 3pt;
+    font-weight: 600;
+    font-size: 9pt;
+  }
+
+  /* T&C */
+  .nota-tc {
+    font-size: 7pt;
+    color: #555;
+    border-top: 1px solid #ccc;
+    margin-top: 8pt;
+    padding-top: 6pt;
+    line-height: 1.4;
+  }
+
+  .nota-tc p { margin: 0 0 2pt; }
+  .nota-tc strong { color: #333; }
+
+  /* QR Code */
+  .nota-qr {
+    text-align: center;
+    font-size: 8pt;
+    color: #555;
+    margin-top: 10pt;
+    page-break-inside: avoid;
+  }
+
+  .nota-qr img { width: 60pt; height: 60pt; margin: 4pt auto; }
+  .nota-qr p { margin: 2pt 0; }
+
+  /* Footer nota */
+  .nota-footer {
+    text-align: center;
+    font-size: 8pt;
+    color: #666;
+    border-top: 1px solid #ccc;
+    margin-top: 10pt;
+    padding-top: 6pt;
+  }
+
+  /* Page break utilities */
+  .page-break-before { page-break-before: always; }
+  .page-break-after  { page-break-after: always; }
+  .no-break          { page-break-inside: avoid; }
+
+  /* Invoice specific */
+  .invoice-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 14pt;
+    padding-bottom: 10pt;
+    border-bottom: 2pt solid black;
+  }
+
+  .invoice-from .shop-name { font-size: 14pt; font-weight: 800; }
+  .invoice-from p { font-size: 9pt; color: #444; margin: 1pt 0; }
+
+  .invoice-to { text-align: right; }
+  .invoice-to .invoice-num { font-size: 14pt; font-weight: 800; color: #333; }
+  .invoice-to p { font-size: 9pt; color: #555; margin: 1pt 0; }
+
+  @page {
+    size: A4;
+    margin: 15mm 15mm 15mm 15mm;
+  }
+}
