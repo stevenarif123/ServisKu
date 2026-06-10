@@ -313,8 +313,12 @@ function isAbandoned(string $createdAt): bool {
 
 /** Truncate teks panjang */
 function truncate(string $text, int $maxLen = 60): string {
-    if (mb_strlen($text) <= $maxLen) return $text;
-    return mb_substr($text, 0, $maxLen) . '…';
+    if (function_exists('mb_strlen')) {
+        if (mb_strlen($text) <= $maxLen) return $text;
+        return mb_substr($text, 0, $maxLen) . '…';
+    }
+    if (strlen($text) <= $maxLen) return $text;
+    return substr($text, 0, $maxLen) . '…';
 }
 
 // ── Notification Helper ───────────────────────────────────────────────────────
