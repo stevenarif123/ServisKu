@@ -263,31 +263,43 @@ function renderRetailCart(items) {
         return;
     }
 
-    body.innerHTML = items.map(i => `
-        <tr class="border-b border-outline-variant/10">
+    body.innerHTML = items.map(i => {
+        let isPromo = i.is_promo_item == 1 || (i.item_name && i.item_name.includes('--PROMO--'));
+        let nameDisplay = isPromo ? escHtml(i.item_name.replace('--PROMO-- ', '')) : escHtml(i.item_name);
+        let badge = isPromo ? '<span class="ml-2 px-1.5 py-0.5 rounded text-[10px] bg-sky-100 text-green-700 border border-green-200">Bonus</span>' : '';
+        
+        let actions = isPromo ? 
+            '' : // Hide actions for promo item
+            `<div class="flex items-center justify-center gap-1">
+                <button type="button" class="w-7 h-7 rounded-lg border border-outline-variant/30 text-sm font-black hover:bg-surface-container-highest"
+                        onclick="changeRetailItemQty(${i.id}, ${Number(i.quantity) - 1})">-</button>
+                <input type="number" min="1" value="${i.quantity}"
+                       class="w-14 h-7 text-center rounded-lg bg-surface-container border border-outline-variant/30 text-xs font-bold"
+                       onchange="changeRetailItemQty(${i.id}, this.value)">
+                <button type="button" class="w-7 h-7 rounded-lg border border-outline-variant/30 text-sm font-black hover:bg-surface-container-highest"
+                        onclick="changeRetailItemQty(${i.id}, ${Number(i.quantity) + 1})">+</button>
+            </div>`;
+            
+        let removeBtn = isPromo ? '' : `<button class="px-2 py-1 text-xs rounded border border-status-danger/30 text-status-danger hover:bg-status-danger/10" onclick="removeRetailItem(${i.id})">Hapus</button>`;
+
+        return `
+        <tr class="border-b border-outline-variant/10 ${isPromo ? 'bg-green-50/30' : ''}">
             <td class="py-2">
-                <div class="font-semibold">${escHtml(i.item_name)}</div>
+                <div class="font-semibold flex items-center">${nameDisplay} ${badge}</div>
                 <div class="text-[11px] text-on-surface-variant">${escHtml(i.category_snapshot || '-')}</div>
             </td>
             <td class="py-2">
-                <div class="flex items-center justify-center gap-1">
-                    <button type="button" class="w-7 h-7 rounded-lg border border-outline-variant/30 text-sm font-black hover:bg-surface-container-highest"
-                            onclick="changeRetailItemQty(${i.id}, ${Number(i.quantity) - 1})">-</button>
-                    <input type="number" min="1" value="${i.quantity}"
-                           class="w-14 h-7 text-center rounded-lg bg-surface-container border border-outline-variant/30 text-xs font-bold"
-                           onchange="changeRetailItemQty(${i.id}, this.value)">
-                    <button type="button" class="w-7 h-7 rounded-lg border border-outline-variant/30 text-sm font-black hover:bg-surface-container-highest"
-                            onclick="changeRetailItemQty(${i.id}, ${Number(i.quantity) + 1})">+</button>
-                </div>
+                ${actions}
             </td>
-            <td class="py-2 text-right">${formatRupiahValue(i.sell_price)}</td>
+            <td class="py-2 text-right">
+                ${isPromo ? '<span class="line-through text-xs text-gray-400">' + formatRupiahValue(i.sell_price) + '</span><br/>Rp0' : formatRupiahValue(i.sell_price)}
+            </td>
             <td class="py-2 text-right font-bold">${formatRupiahValue(i.line_total)}</td>
             <td class="py-2 text-right">
-                <button class="px-2 py-1 text-xs rounded border border-status-danger/30 text-status-danger hover:bg-status-danger/10"
-                        onclick="removeRetailItem(${i.id})">Hapus</button>
+                ${removeBtn}
             </td>
         </tr>
-    `).join('');
+    `}).join('');
 }
 
 async function changeRetailItemQty(itemId, quantity) {

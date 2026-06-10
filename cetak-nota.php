@@ -314,10 +314,21 @@ if ($isPaymentReceipt) {
                 <tbody>
                     <?php foreach ($parts as $p): ?>
                     <tr>
-                        <td><?= htmlspecialchars($p['part_name']) ?></td>
+                        <td>
+                            <?= htmlspecialchars($p['part_name']) ?>
+                            <?php if (!empty($p['is_promo_item'])): ?>
+                                <span style="font-size:10px; background:#e0f2fe; color:#166534; padding:2px 4px; border-radius:3px; margin-left:4px;">Bonus</span>
+                            <?php endif; ?>
+                        </td>
                         <td style="font-size:8pt;font-family:monospace"><?= htmlspecialchars($p['used_sn'] ?: '—') ?></td>
                         <td><?= $p['quantity'] ?></td>
-                        <td style="text-align:right"><?= formatRupiah((float)($p['sell_price'] * $p['quantity'])) ?></td>
+                        <td style="text-align:right">
+                            <?php if (!empty($p['is_promo_item']) && floatval($p['sell_price']) == 0): ?>
+                                <span style="color:#166534">Rp0 (Gratis)</span>
+                            <?php else: ?>
+                                <?= formatRupiah((float)($p['sell_price'] * $p['quantity'])) ?>
+                            <?php endif; ?>
+                        </td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>

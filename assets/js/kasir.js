@@ -245,10 +245,43 @@ function updateTotals(parts, fee, disc, dp) {
     document.getElementById('total-bill-big').textContent = 'Rp ' + Number(sisa).toLocaleString('id-ID');
 }
 
-function recalcTotal() {
+async function recalcTotal() {
     if (!currentBill) return;
     const fee  = parseFloat(document.getElementById('fee-input').value.replace(/[^0-9]/g,'')) || 0;
-    const disc = parseFloat(document.getElementById('disc-input').value.replace(/[^0-9]/g,'')) || 0;
+    let disc = parseFloat(document.getElementById('disc-input').value.replace(/[^0-9]/g,'')) || 0;
+    
+    // Evaluate promo
+    const currentNet = currentBill.total_parts + fee;
+    try {
+        const formData = new FormData();
+        formData.append('total', currentNet);
+        const res = await api(`${BASE_URL}/api/promotions.php?action=evaluate`, {
+            method: 'POST',
+            body: formData
+        });
+        
+        let promoText = '';
+        if (res.success && res.promo) {
+            if (res.promo.type === 'free_item' && res.promo.reward_item_details) {
+                promoText = `Promo Aktif: Gratis ${res.promo.reward_item_details.name} (Bonus diproses setelah kasir)`;
+            } else if (res.promo.type === 'discount_nominal') {
+                disc = parseFloat(res.promo.reward_value);
+                document.getElementById('disc-input').value = disc.toLocaleString('id-ID');
+                promoText = `Promo Aktif: Diskon Rp${disc.toLocaleString('id-ID')}`;
+            } else if (res.promo.type === 'discount_percent') {
+                disc = currentNet * (parseFloat(res.promo.reward_value) / 100);
+                document.getElementById('disc-input').value = disc.toLocaleString('id-ID');
+                promoText = `Promo Aktif: Diskon ${res.promo.reward_value}%`;
+            }
+        }
+        
+        const promoLabel = document.getElementById('promo-label');
+        if (promoLabel) {
+            promoLabel.textContent = promoText;
+            promoLabel.style.display = promoText ? 'block' : 'none';
+        }
+    } catch(e) {}
+
     updateTotals(currentBill.total_parts, fee, disc, currentBill.dp_amount);
     calcKembalian();
 }

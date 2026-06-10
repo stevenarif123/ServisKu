@@ -59,6 +59,58 @@ function calculateSaleTotals(int $saleId, ?float $trxDiscount = null, ?float $tr
 }
 
 function refreshSaleSummary(int $saleId, ?float $trxDiscount = null, ?float $trxTax = null): array {
+    // 1. Bersihkan promo item sebelumnya agar tidak duplicate
+    db_delete('sales_items', 'sale_id = ? AND is_promo_item = 1', [$saleId]);
+    
+    // 2. Clear current promo_id
+    db_update('sales_transactions', ['promo_id' => null], 'id = ?', [$saleId]);
+
+    // 3. Hitung sementara untuk cek syarat promo
+    $tempTotals = calculateSaleTotals($saleId, $trxDiscount, $trxTax);
+    $currentNet = $tempTotals['net_items'];
+
+    // 4. Cari promo terbaik (aktif, valid, min_spend <= currentNet)
+    $date = date('Y-m-d');
+    $promo = db_one("SELECT * FROM promotions 
+                     WHERE is_active = 1 
+                     AND (start_date IS NULL OR start_date <= ?)
+                     AND (end_date IS NULL OR end_date >= ?)
+                     AND min_spend <= ?
+                     ORDER BY min_spend DESC LIMIT 1", [$date, $date, $currentNet]);
+
+    if ($promo) {
+        db_update('sales_transactions', ['promo_id' => $promo['id']], 'id = ?', [$saleId]);
+
+        if ($promo['type'] === 'free_item' && $promo['reward_item_id']) {
+            $item = db_one("SELECT * FROM inventory WHERE id = ?", [$promo['reward_item_id']]);
+            if ($item) {
+                // Insert free item dengan diskon 100%
+                $sellPrice = (float)($item['sell_price']);
+                db_insert('sales_items', [
+                    'sale_id' => $saleId,
+                    'inventory_id' => $item['id'],
+                    'item_type' => 'inventory',
+                    'item_name' => '--PROMO-- ' . $item['name'],
+                    'unit' => 'pcs',
+                    'quantity' => 1,
+                    'buy_price' => (float)($item['cost_price'] ?? 0),
+                    'sell_price' => $sellPrice,
+                    'discount' => $sellPrice, 
+                    'line_total' => 0,
+                    'is_promo_item' => 1
+                ]);
+            }
+        } elseif ($promo['type'] === 'discount_nominal') {
+            $trxDiscount = (float)$promo['reward_value'];
+        } elseif ($promo['type'] === 'discount_percent') {
+            $trxDiscount = $currentNet * ((float)$promo['reward_value'] / 100);
+        }
+    } else {
+        // Jika tidak ada promo, pastikan diskon promo dinolkan
+        // (opsional: kita abaikan jika cashier menginput manual $trxDiscount)
+    }
+
+    // 5. Hitung final setelah promo dimasukkan/diubah
     $totals = calculateSaleTotals($saleId, $trxDiscount, $trxTax);
 
     db_update('sales_transactions', [

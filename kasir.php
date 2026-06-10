@@ -290,6 +290,8 @@ include BASE_PATH . '/templates/sidebar.php';
                                 </div>
                             </div>
                         </div>
+                        
+                        <div id="promo-label" class="mb-6 text-sm font-semibold text-green-700 bg-green-50 px-3 py-2 rounded-lg border border-green-200" style="display: none;"></div>
 
                         <div class="flex flex-col items-end space-y-3 pt-6 border-t border-outline-variant/10">
                             <div class="flex justify-between w-full sm:w-64 text-sm">

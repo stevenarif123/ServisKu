@@ -34,6 +34,7 @@ $navItems = [
             ['id'=>'kasir-retail', 'label'=>'Kasir Retail',  'icon'=>'point_of_sale',       'href'=>'/kasir-retail.php', 'roles'=>['admin','kasir']],
             ['id'=>'upload-bukti-bayar', 'label'=>'Upload Bukti Bayar', 'icon'=>'add_photo_alternate', 'href'=>'/upload-bukti-bayar.php', 'roles'=>['admin','kasir']],
             ['id'=>'laporan',      'label'=>'Laporan',       'icon'=>'insights',            'href'=>'/laporan.php',      'roles'=>['admin','kasir']],
+            ['id'=>'pengaturan-promo', 'label'=>'Promo & Diskon', 'icon'=>'local_offer', 'href'=>'/pengaturan-promo.php', 'roles'=>['admin']],
         ],
     ],
     [
@@ -65,7 +66,7 @@ $itemOrderByRole = [
     'admin' => [
         'Utama'       => ['dashboard', 'input-servis', 'workshop', 'upload-foto'],
         'Data'        => ['pelanggan', 'inventory'],
-        'Keuangan'    => ['kasir', 'upload-bukti-bayar', 'laporan'],
+        'Keuangan'    => ['kasir', 'upload-bukti-bayar', 'laporan', 'pengaturan-promo'],
         'After-Sales' => ['garansi'],
         'Sistem'      => ['whatsapp-admin', 'pengaturan', 'audit-log'],
     ],

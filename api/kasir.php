@@ -240,13 +240,57 @@ if ($method === 'POST') {
         jsonError('Bukti pembayaran wajib diupload untuk metode non-tunai (QRIS/Transfer/Kartu/Lainnya)');
     }
 
-    // Hitung total dari DB
+    // Hitung total dari DB (Clean up old promo item first)
+    db_delete('service_details', 'service_id = ? AND is_promo_item = 1', [$serviceId]);
+    db_update('services', ['promo_id' => null], 'id = ?', [$serviceId]);
+
+    $totalPartsBeforePromo = (float) db_one(
+        "SELECT COALESCE(SUM(sell_price * quantity), 0) AS total FROM service_details WHERE service_id = ?",
+        [$serviceId]
+    )['total'];
+
+    $currentNet = $totalPartsBeforePromo + $serviceFee; // Before discount
+
+    // Cari promo
+    $date = date('Y-m-d');
+    $promo = db_one("SELECT * FROM promotions 
+                     WHERE is_active = 1 
+                     AND (start_date IS NULL OR start_date <= ?)
+                     AND (end_date IS NULL OR end_date >= ?)
+                     AND min_spend <= ?
+                     ORDER BY min_spend DESC LIMIT 1", [$date, $date, $currentNet]);
+
+    if ($promo) {
+        db_update('services', ['promo_id' => $promo['id']], 'id = ?', [$serviceId]);
+        
+        if ($promo['type'] === 'free_item' && $promo['reward_item_id']) {
+            $item = db_one("SELECT * FROM inventory WHERE id = ?", [$promo['reward_item_id']]);
+            if ($item) {
+                $itemSellPrice = (float)($item['sell_price']);
+                db_insert('service_details', [
+                    'service_id' => $serviceId,
+                    'inventory_id' => $item['id'],
+                    'quantity' => 1,
+                    'cost_price' => (float)($item['cost_price'] ?? 0),
+                    'sell_price' => $itemSellPrice,
+                    'notes' => '--PROMO-- ' . $item['name'],
+                    'installed_by' => $user['id'],
+                    'is_promo_item' => 1
+                ]);
+            }
+        } elseif ($promo['type'] === 'discount_nominal') {
+            $discount = (float)$promo['reward_value'];
+        } elseif ($promo['type'] === 'discount_percent') {
+            $discount = $currentNet * ((float)$promo['reward_value'] / 100);
+        }
+    }
+
     $totalParts = (float) db_one(
         "SELECT COALESCE(SUM(sell_price * quantity), 0) AS total FROM service_details WHERE service_id = ?",
         [$serviceId]
     )['total'];
     $totalPartsModal = (float) db_one(
-        "SELECT COALESCE(SUM(buy_price * quantity), 0) AS total FROM service_details WHERE service_id = ?",
+        "SELECT COALESCE(SUM(buy_price * quantity), 0) AS total FROM service_details WHERE service_id = ? AND is_promo_item = 0",
         [$serviceId]
     )['total'];
     $totalBill = max(0, $totalParts + $serviceFee - $discount);
