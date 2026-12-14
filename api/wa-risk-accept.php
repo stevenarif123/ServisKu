@@ -3,7 +3,7 @@
 // ServisKu - API: WhatsApp Risk Acknowledgment
 // =============================================================================
 // POST: Accept risk disclaimer for WhatsApp Web Client integration
-// Requires session auth (admin/owner only)
+// Akses kasir mengikuti persetujuan admin.
 // =============================================================================
 
 define('BASE_PATH', dirname(__DIR__));
@@ -15,9 +15,9 @@ require_once BASE_PATH . '/includes/helpers.php';
 // Require session-based authentication
 requireAuth();
 
-// Only admin/owner can accept risk
-if (!hasRole(['admin'])) {
-    jsonError('Akses ditolak. Hanya admin/owner yang dapat menerima risiko.', 403);
+if (!isAdmin() && (currentRole()!=='kasir' || !db_one("SELECT 1 FROM wa_risk_acknowledgments a JOIN users u ON u.id=a.user_id
+    WHERE u.role='admin' AND u.is_active=1 AND a.disclaimer_version='1.0'"))) {
+    jsonError('Admin harus meninjau risiko terlebih dahulu.',403);
 }
 
 // Only respond to POST requests

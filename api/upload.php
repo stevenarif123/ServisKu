@@ -7,14 +7,18 @@ require_once BASE_PATH . '/includes/config.php';
 require_once BASE_PATH . '/includes/auth.php';
 require_once BASE_PATH . '/includes/helpers.php';
 
-requireAuth();
+requireRole(['admin','kasir']);
+require_once BASE_PATH.'/includes/service-intake.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonError('Method tidak diizinkan', 405);
 }
 
-$serviceId = trim($_POST['service_id'] ?? 'temp_' . session_id());
-$subdir    = 'photos/' . preg_replace('/[^a-zA-Z0-9_\-]/', '_', $serviceId);
+try {
+    $subdir='photos/draft_'.ServiceIntake::key($_POST['draft_id'] ?? null);
+} catch (DomainException $e) {
+    jsonError($e->getMessage(),422);
+}
 
 if (empty($_FILES['photo'])) {
     jsonError('Tidak ada file yang dikirim');

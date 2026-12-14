@@ -1,12 +1,13 @@
 <?php
 // =============================================================================
-// ServisKu - Halaman Inventory Management
+// ServisKu - Halaman Persediaan
 // =============================================================================
 define('BASE_PATH', __DIR__);
 require_once BASE_PATH . '/includes/config.php';
 require_once BASE_PATH . '/includes/db.php';
 require_once BASE_PATH . '/includes/auth.php';
 require_once BASE_PATH . '/includes/helpers.php';
+require_once BASE_PATH . '/includes/stock-availability.php';
 
 requireRole(['admin', 'kasir', 'teknisi']);
 
@@ -30,8 +31,8 @@ $where  = ['is_active = 1'];
 $params = [];
 
 if ($search) {
-    $where[]  = "(name LIKE ? OR sku LIKE ? OR category LIKE ? OR location LIKE ?)";
-    $params   = array_merge($params, ["%{$search}%", "%{$search}%", "%{$search}%", "%{$search}%"]);
+    $where[]  = "(name LIKE ? OR sku LIKE ? OR category LIKE ? OR location LIKE ? OR EXISTS (SELECT 1 FROM serial_numbers sn WHERE sn.inventory_id=i.id AND sn.serial_number LIKE ?))";
+    $params   = array_merge($params, ["%{$search}%", "%{$search}%", "%{$search}%", "%{$search}%", "%{$search}%"]);
 }
 if ($category) {
     $where[]  = "category = ?";
@@ -44,12 +45,13 @@ if ($filter === 'low_stock') {
 }
 
 $whereStr = 'WHERE ' . implode(' AND ', $where);
-$total    = db_one("SELECT COUNT(*) as c FROM inventory {$whereStr}", $params)['c'];
+$total    = db_one("SELECT COUNT(*) as c FROM inventory i {$whereStr}", $params)['c'];
 $pag      = paginate($total, $page, $perPage);
 
+StockAvailability::view(db());
 $items = db_query(
-    "SELECT id, name, category, sku, stock, min_stock, unit, buy_price, sell_price, location, has_serial
-     FROM inventory {$whereStr}
+    "SELECT i.id, name, category, sku, stock, min_stock, unit, buy_price, sell_price, location, has_serial, f.available, f.workshop, f.retail, f.installed, f.quarantine
+     FROM inventory i JOIN servisku_free_stock f ON f.id=i.id {$whereStr}
      ORDER BY category ASC, name ASC
      LIMIT ? OFFSET ?",
     [...$params, $perPage, $pag['offset']]
@@ -88,38 +90,38 @@ include BASE_PATH . '/templates/sidebar.php';
 .stock-adj .btn { padding: 2px 7px; font-size: 0.75rem; }
 </style>
 
-<div class="p-6 lg:p-8 space-y-8 min-h-[calc(100vh-64px)]">
+<div class="sk-section p-6 lg:p-8 space-y-8 min-h-[calc(100vh-64px)]">
     <!-- Header Section -->
     <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div class="max-w-2xl">
-            <h2 class="text-3xl font-bold tracking-tight text-on-surface flex items-center gap-3">
+            <h1 class="text-3xl font-bold tracking-tight text-on-surface flex items-center gap-3">
                 <span class="material-symbols-outlined text-primary text-4xl">inventory_2</span>
-                Inventory Management
-            </h2>
+                Persediaan
+            </h1>
             <p class="text-on-surface-variant font-medium text-sm mt-2">
-                <?= number_format($total) ?> item ditampilkan dari <?= number_format($totalItems) ?> total asset gudang secara keseluruhan.
+                <?= number_format($total) ?> item ditampilkan dari <?= number_format($totalItems) ?> barang aktif.
             </p>
         </div>
         <div class="flex gap-3">
             <?php if (isAdmin() || currentRole() === 'kasir'): ?>
             <button class="px-5 py-2.5 bg-gradient-to-r from-primary to-primary-dim text-on-primary rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-primary/20 hover:-translate-y-0.5 active:scale-95 transition-all text-sm uppercase tracking-wide" onclick="openAddItemModal()">
                 <span class="material-symbols-outlined text-lg">add</span>
-                New Item
+                Tambah barang
             </button>
             <?php endif; ?>
         </div>
     </div>
 
     <!-- Stats Grid -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div class="sk-stock grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <div class="bg-surface-container-lowest p-6 rounded-2xl border border-outline-variant/10 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-colors">
             <div>
                 <span class="text-xs uppercase tracking-widest text-primary font-bold flex items-center gap-2 mb-4">
-                    <span class="material-symbols-outlined text-[18px]">inventory</span> Total Item
+                    <span class="material-symbols-outlined text-[18px]">inventory</span> Jenis barang
                 </span>
                 <span class="text-3xl font-extrabold text-on-surface"><?= number_format($totalItems) ?></span>
             </div>
-            <p class="text-xs text-on-surface-variant font-medium mt-4">Keseluruhan item aktif</p>
+            <p class="text-xs text-on-surface-variant font-medium mt-4">Semua barang aktif</p>
         </div>
 
         <div class="bg-status-warning/10 p-6 rounded-2xl border border-status-warning/20 flex flex-col justify-between">
@@ -155,15 +157,15 @@ include BASE_PATH . '/templates/sidebar.php';
 
     <!-- Filter & Search Widget -->
     <div class="bg-surface-container-lowest p-5 rounded-2xl border border-outline-variant/20 shadow-sm shadow-outline-variant/5">
-        <form method="GET" class="flex flex-col md:flex-row gap-4 items-end md:items-center">
-            <div class="relative flex-1 w-full md:w-auto">
+        <form method="GET" class="flex flex-wrap gap-4 items-center">
+            <div class="relative flex-1 min-w-0" style="flex-basis: 14rem">
                 <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
                 <input type="text" name="search" value="<?= htmlspecialchars($search) ?>"
                        class="w-full pl-11 pr-4 py-3 bg-surface-container-low border border-transparent focus:border-primary/30 focus:ring-4 focus:ring-primary/10 rounded-xl text-sm transition-all outline-none"
-                       placeholder="Cari nama, SKU, kategori...">
+                       placeholder="Cari nama, SKU, nomor seri, kategori atau lokasi">
             </div>
             
-            <select name="category" class="py-3 px-4 bg-surface-container-low border border-transparent focus:border-primary/30 focus:ring-4 focus:ring-primary/10 rounded-xl text-sm text-on-surface transition-all outline-none md:w-48">
+            <select aria-label="Kategori barang" name="category" class="w-full max-w-full py-3 px-4 bg-surface-container-low border border-transparent focus:border-primary/30 focus:ring-4 focus:ring-primary/10 rounded-xl text-sm text-on-surface transition-all outline-none md:w-48">
                 <option value="">Semua Kategori</option>
                 <?php foreach ($categories as $cat): ?>
                 <option value="<?= htmlspecialchars($cat['category']) ?>" <?= $category === $cat['category'] ? 'selected' : '' ?>>
@@ -172,7 +174,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <?php endforeach; ?>
             </select>
             
-            <select name="filter" class="py-3 px-4 bg-surface-container-low border border-transparent focus:border-primary/30 focus:ring-4 focus:ring-primary/10 rounded-xl text-sm text-on-surface transition-all outline-none md:w-48">
+            <select aria-label="Ketersediaan stok" name="filter" class="w-full max-w-full py-3 px-4 bg-surface-container-low border border-transparent focus:border-primary/30 focus:ring-4 focus:ring-primary/10 rounded-xl text-sm text-on-surface transition-all outline-none md:w-48">
                 <option value="">Semua Status</option>
                 <option value="low_stock" <?= $filter==='low_stock' ?'selected':'' ?>>⚠️ Stok Menipis</option>
                 <option value="out_of_stock" <?= $filter==='out_of_stock'?'selected':'' ?>>🚫 Habis</option>
@@ -194,11 +196,11 @@ include BASE_PATH . '/templates/sidebar.php';
         <?php if (empty($items)): ?>
         <div class="py-20 flex flex-col items-center justify-center text-center">
             <span class="material-symbols-outlined text-outline-variant/40 text-[80px] mb-6">inventory_2</span>
-            <div class="text-xl font-bold text-on-surface mb-2"><?= $search || $filter || $category ? 'Pencarian tidak ditemukan' : 'Inventory Masih Kosong' ?></div>
+            <div class="text-xl font-bold text-on-surface mb-2"><?= $search || $filter || $category ? 'Pencarian tidak ditemukan' : 'Belum ada barang' ?></div>
             <p class="text-on-surface-variant max-w-md mx-auto mb-8">Data barang tidak ditemukan. Silakan sesuaikan filter atau tambahkan barang baru.</p>
             <?php if (!$search && !$filter && !$category && (isAdmin() || currentRole() === 'kasir')): ?>
                 <button class="px-6 py-3 bg-primary text-on-primary rounded-xl font-bold tracking-wide shadow-sm flex items-center gap-2 hover:bg-primary-dim transition-colors" onclick="openAddItemModal()">
-                    <span class="material-symbols-outlined">add</span> Tambah Item Pertama
+                    <span class="material-symbols-outlined">add</span> Tambah barang pertama
                 </button>
             <?php endif; ?>
         </div>
@@ -208,7 +210,7 @@ include BASE_PATH . '/templates/sidebar.php';
             <table class="w-full text-left" id="inv-table">
                 <thead>
                     <tr class="bg-surface-container-low/50 text-xs font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/20">
-                        <th class="px-6 py-4">Nama Item / SKU</th>
+                        <th class="px-6 py-4">Barang / SKU</th>
                         <th class="px-6 py-4">Kategori</th>
                         <th class="px-6 py-4 w-40">Stok</th>
                         <th class="px-6 py-4 text-right">Harga Beli</th>
@@ -233,7 +235,7 @@ include BASE_PATH . '/templates/sidebar.php';
                                 <div class="font-bold text-on-surface text-sm mb-1 flex items-center gap-2">
                                     <?= htmlspecialchars($item['name']) ?>
                                     <?php if ($item['has_serial']): ?>
-                                        <span class="px-2 border border-primary/20 text-primary text-[9px] uppercase tracking-widest rounded bg-primary/5">SN Tracked</span>
+                                        <span class="px-2 border border-primary/20 text-primary text-[9px] uppercase tracking-widest rounded bg-primary/5">Berseri</span>
                                     <?php endif; ?>
                                 </div>
                                 <span class="text-xs font-mono text-on-surface-variant flex items-center gap-1">
@@ -257,7 +259,11 @@ include BASE_PATH . '/templates/sidebar.php';
                             <div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden" title="Min: <?= $item['min_stock'] ?>">
                                 <div class="h-full rounded-full transition-all" style="width:<?= min(100,$stockPct) ?>%;background:<?= $barColor ?>"></div>
                             </div>
-                            <div class="text-[10px] text-on-surface-variant/60 mt-1 uppercase tracking-widest font-bold">Min: <?= $item['min_stock'] ?></div>
+                            <div class="text-xs text-on-surface-variant mt-1">Bebas <?= (int)$item['available'] ?> · Min <?= (int)$item['min_stock'] ?></div>
+                            <?php $reserved=(int)$item['workshop']+(int)$item['retail']; ?>
+                            <?php if ($reserved || $item['installed'] || $item['quarantine']): ?>
+                            <small class="sk-reserved">Reservasi <?= $reserved ?> · Terpasang <?= (int)$item['installed'] ?> · Karantina <?= (int)$item['quarantine'] ?></small>
+                            <?php endif; ?>
                         </td>
                         <td class="px-6 py-4 text-right text-sm text-on-surface-variant">
                             <?= formatRupiah((float)$item['buy_price']) ?>
@@ -275,10 +281,10 @@ include BASE_PATH . '/templates/sidebar.php';
                                 <button class="p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-lg transition-colors flex items-center justify-center" title="Detail & Riwayat" onclick="showItemDetail(<?= $item['id'] ?>)">
                                     <span class="material-symbols-outlined text-[18px]">visibility</span>
                                 </button>
-                                <button class="p-2 text-on-surface-variant hover:text-status-success hover:bg-status-success/10 rounded-lg transition-colors flex items-center justify-center" title="Stok Masuk" onclick="openStockModal(<?= $item['id'] ?>, '<?= htmlspecialchars($item['name']) ?>', 'in')">
+                                <button class="p-2 text-on-surface-variant hover:text-status-success hover:bg-status-success/10 rounded-lg transition-colors flex items-center justify-center" title="Stok Masuk" onclick="openStockModal(<?= $item['id'] ?>, <?= htmlspecialchars(json_encode($item['name']), ENT_QUOTES) ?>, 'in', <?= (int)$item['has_serial'] ?>)">
                                     <span class="material-symbols-outlined text-[18px]">download</span>
                                 </button>
-                                <button class="p-2 text-on-surface-variant hover:text-[var(--status-warning)] hover:bg-status-warning/10 rounded-lg transition-colors flex items-center justify-center" title="Stok Keluar" onclick="openStockModal(<?= $item['id'] ?>, '<?= htmlspecialchars($item['name']) ?>', 'out')">
+                                <button class="p-2 text-on-surface-variant hover:text-[var(--status-warning)] hover:bg-status-warning/10 rounded-lg transition-colors flex items-center justify-center" title="Stok Keluar" onclick="openStockModal(<?= $item['id'] ?>, <?= htmlspecialchars(json_encode($item['name']), ENT_QUOTES) ?>, 'out', <?= (int)$item['has_serial'] ?>)">
                                     <span class="material-symbols-outlined text-[18px]">upload</span>
                                 </button>
                                 <?php if (isAdmin() || currentRole() === 'kasir'): ?>
@@ -426,6 +432,10 @@ include BASE_PATH . '/templates/sidebar.php';
                     <input type="checkbox" id="item-has-serial" class="w-4 h-4 text-primary bg-surface-container border-outline-variant focus:ring-primary focus:ring-2 rounded">
                     <span class="text-sm font-medium text-on-surface">Aktifkan pelacakan Serial Number untuk item ini</span>
                 </label>
+                <div id="initial-sn-group" class="hidden mt-3">
+                    <label for="initial-sns" class="text-xs font-bold text-on-surface-variant">Nomor seri stok awal, satu per baris</label>
+                    <textarea id="initial-sns" rows="3" class="w-full mt-1 px-3 py-2 bg-surface-container border border-outline-variant/30 rounded-xl text-sm font-mono"></textarea>
+                </div>
             </div>
             <div>
                 <label class="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-1.5">Catatan</label>
@@ -642,6 +652,10 @@ function resetInventoryItemForm() {
     document.getElementById('item-stock').value = '0';
     document.getElementById('item-min-stock').value = '0';
     document.getElementById('item-has-serial').checked = false;
+    document.getElementById('item-has-serial').disabled = false;
+    document.getElementById('item-stock').readOnly = false;
+    document.getElementById('initial-sns').value = '';
+    document.getElementById('initial-sn-group').classList.add('hidden');
     document.getElementById('item-notes').value = '';
     document.getElementById('modal-item-title').textContent = 'Tambah Item Inventory';
     sellPriceEditedManually = false;
@@ -654,7 +668,13 @@ function openAddItemModal() {
     openModal('modal-add-item');
 }
 
-function openStockModal(id, name, direction) {
+document.getElementById('item-has-serial').addEventListener('change', event => {
+    document.getElementById('initial-sn-group').classList.toggle('hidden',
+        !event.target.checked || Boolean(document.getElementById('item-id').value));
+});
+
+function openStockModal(id, name, direction, tracked) {
+    document.getElementById('stock-sn-group').style.display = tracked ? 'block' : 'none';
     document.getElementById('stock-item-id').value = id;
     document.getElementById('stock-action').value  = 'stock_' + direction;
     document.getElementById('modal-stock-title').textContent = (direction === 'in' ? '📥 Stok Masuk' : '📤 Stok Keluar') + ': ' + name;
@@ -668,12 +688,12 @@ function openStockModal(id, name, direction) {
 async function submitStock() {
     const id       = parseInt(document.getElementById('stock-item-id').value);
     const action   = document.getElementById('stock-action').value;
-    const qty      = parseInt(document.getElementById('stock-qty').value);
+    const qty      = Number(document.getElementById('stock-qty').value);
     const notes    = document.getElementById('stock-notes').value.trim();
     const sns      = document.getElementById('stock-sns').value.trim();
     const btn      = document.getElementById('btn-submit-stock');
 
-    if (qty <= 0) { toast.error('Jumlah harus lebih dari 0'); return; }
+    if (!Number.isInteger(qty) || qty <= 0) { toast.error('Jumlah harus berupa bilangan bulat positif.'); return; }
 
     btn.disabled = true; btn.textContent = 'Menyimpan...';
     const res = await api(`${BASE_URL}/api/inventory.php?action=${action}&id=${id}`, {
@@ -709,6 +729,7 @@ async function saveItem() {
         stock:      document.getElementById('item-stock').value,
         min_stock:  document.getElementById('item-min-stock').value,
         has_serial: document.getElementById('item-has-serial').checked ? 1 : 0,
+        serial_numbers: !id && document.getElementById('item-has-serial').checked ? document.getElementById('initial-sns').value.trim() : [],
         notes:      document.getElementById('item-notes').value.trim(),
     };
     if (!payload.name) { toast.error('Nama item wajib diisi'); return; }
@@ -745,13 +766,33 @@ async function editItem(id) {
     document.getElementById('item-unit-divisor').value = '1';
     document.getElementById('item-stock').value       = i.stock;
     document.getElementById('item-min-stock').value   = i.min_stock;
-    document.getElementById('item-has-serial').checked = !!i.has_serial;
+    document.getElementById('item-has-serial').checked = Number(i.has_serial) === 1;
+    document.getElementById('item-has-serial').disabled = i.stock > 0 || Boolean(i.serial_numbers?.length);
+    document.getElementById('item-stock').readOnly = Number(i.has_serial) === 1;
+    document.getElementById('initial-sn-group').classList.add('hidden');
     document.getElementById('item-notes').value       = i.notes || '';
     document.getElementById('modal-item-title').textContent = 'Edit Item: ' + i.name;
     sellPriceEditedManually = true;
     toggleUnitDivisor();
     updatePriceSuggestion();
     openModal('modal-add-item');
+}
+
+async function showUnitHistory(details, itemId, serialId) {
+    if (!details.open) return;
+    const target = details.querySelector('ol');
+    target.textContent = 'Memuat riwayat…';
+    const response = await api(`${BASE_URL}/api/inventory.php`, {
+        params: { action: 'serial_history', id: itemId, serial_id: serialId }
+    });
+    if (!response.success) { target.textContent = response.message; return; }
+    target.textContent = response.data.length ? '' : 'Belum ada riwayat untuk unit ini.';
+    for (const event of response.data) {
+        const entry = document.createElement('li');
+        const ref = event.document_number || 'Mutasi #' + event.reference_id;
+        entry.textContent = `${event.created_at} UTC · ${event.kind} · ${ref}`;
+        target.appendChild(entry);
+    }
 }
 
 async function showItemDetail(id) {
@@ -772,14 +813,23 @@ async function showItemDetail(id) {
         <div><div class="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant mb-1">Harga Jual</div><div class="font-bold text-primary text-sm">Rp ${Number(i.sell_price).toLocaleString('id-ID')}</div></div>
     </div>`;
 
+    if (i.balance) {
+        const b = i.balance;
+        html += `<div class="text-sm mb-4 leading-relaxed"><strong>Bebas ${b.available}</strong>
+            · Pesanan servis ${b.workshop} · DP retail ${b.retail}
+            · Terpasang ${b.installed} · Karantina ${b.quarantine}</div>`;
+    }
     if (i.serial_numbers?.length) {
-        html += `<div class="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant mb-2">Serial Numbers (${i.serial_numbers.length})</div>
+        html += `<div class="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant mb-2">Riwayat nomor seri (${i.serial_numbers.length})</div>
         <div class="max-h-40 overflow-y-auto bg-surface-container border border-outline-variant/30 rounded-xl p-3 font-mono text-[13px] mb-6">
         ${i.serial_numbers.map(sn =>
-            `<div class="flex justify-between items-center py-1 border-b border-outline-variant/10 last:border-0 hover:bg-surface-container-high transition-colors px-2 rounded">
-                <span>${sn.serial_number}</span>
-                <span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-widest ${sn.status==='tersedia'?'bg-status-success/20 text-status-success':'bg-surface-container-highest text-on-surface-variant'}">${sn.status}</span>
-            </div>`
+            `<details ontoggle="showUnitHistory(this, ${Number(i.id)}, ${Number(sn.id)})">
+                <summary class="cursor-pointer py-1 border-b border-outline-variant/10 hover:bg-surface-container-high px-2 rounded">
+                <span class="mr-2">${escHtml(sn.serial_number)}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-widest ${sn.status==='tersedia'?'bg-status-success/20 text-status-success':'bg-surface-container-highest text-on-surface-variant'}">${escHtml(sn.status)}</span>
+                </summary>
+                <ol class="text-xs font-sans space-y-1 p-2"></ol>
+            </details>`
         ).join('')}
         </div>`;
     }

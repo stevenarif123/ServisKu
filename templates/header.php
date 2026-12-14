@@ -6,6 +6,12 @@
  * - $pageTitle (string) - Judul halaman
  * - $activePage (string) - Nama halaman aktif untuk sidebar highlight
  */
+// Server bawaan PHP di Windows kadang memotong halaman ketika mengirim potongan HTML besar.
+// Kumpulkan HTML dan kompres bila didukung. API, unduhan dan server produksi tetap memakai alur biasa.
+if (PHP_SAPI === 'cli-server' && PHP_OS_FAMILY === 'Windows') {
+    $compressPage = function_exists('ob_gzhandler') && !ini_get('zlib.output_compression') && !headers_sent();
+    ob_start($compressPage ? 'ob_gzhandler' : null);
+}
 if (!defined('BASE_PATH')) {
     require_once dirname(__DIR__) . '/includes/config.php';
 }
@@ -22,12 +28,8 @@ $waGatewayEnabled = wa_gateway_enabled();
 
 // Alert counts untuk badge sidebar
 $lowStockCount   = count(db_query("SELECT id FROM inventory WHERE stock <= min_stock AND is_active = 1"));
-$abandonedCount  = count(db_query(
-    "SELECT id FROM services WHERE status NOT IN ('diambil','batal')
-     AND deleted_at IS NULL
-     AND julianday('now','localtime') - julianday(created_at) >= ?",
-    [(int) get_setting('abandoned_days', '90')]
-));
+require_once BASE_PATH.'/includes/service-workflow.php';
+$abandonedCount=count(ServiceWorkflow::waiting((int)get_setting('abandoned_days','90')));
 $notifCount = $lowStockCount + $abandonedCount;
 
 // Notifikasi internal user
@@ -50,12 +52,7 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
     <title><?= htmlspecialchars($pageTitle) ?> — <?= htmlspecialchars($shopName) ?></title>
 
     <!-- Fonts API & Material Symbols -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-    
+    <link href="<?= BASE_URL ?>/assets/css/local.css" rel="stylesheet">
     <style>
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -65,82 +62,7 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
         }
     </style>
     
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    "colors": {
-                        "secondary-fixed": "#e1e2e8",
-                        "on-secondary-fixed-variant": "#595c61",
-                        "tertiary-fixed": "#dbdefe",
-                        "surface-dim": "#cfdce3",
-                        "primary-fixed-dim": "#b9d7ff",
-                        "outline-variant": "#a9b4b9",
-                        "surface-bright": "#f7f9fb",
-                        "on-primary-fixed-variant": "#395e87",
-                        "on-error": "#fff7f6",
-                        "on-tertiary": "#faf8ff",
-                        "tertiary": "#5a5d78",
-                        "surface-container-low": "#f0f4f7",
-                        "secondary-container": "#e1e2e8",
-                        "inverse-on-surface": "#9a9d9f",
-                        "surface-container-lowest": "#ffffff",
-                        "on-secondary": "#f7f9ff",
-                        "error": "#9f403d",
-                        "inverse-surface": "#0b0f10",
-                        "on-secondary-fixed": "#3d3f44",
-                        "inverse-primary": "#a5c9f8",
-                        "on-surface-variant": "#566166",
-                        "on-tertiary-fixed": "#383c55",
-                        "on-tertiary-container": "#4b4e69",
-                        "secondary": "#5c5f64",
-                        "surface-variant": "#d9e4ea",
-                        "on-primary-fixed": "#194169",
-                        "surface": "#f7f9fb",
-                        "surface-tint": "#3c608a",
-                        "on-primary-container": "#2f547c",
-                        "on-primary": "#f5f7ff",
-                        "surface-container-high": "#e1e9ee",
-                        "on-secondary-container": "#4f5257",
-                        "surface-container": "#e8eff3",
-                        "secondary-fixed-dim": "#d3d4da",
-                        "tertiary-dim": "#4e516c",
-                        "surface-container-highest": "#d9e4ea",
-                        "tertiary-container": "#dbdefe",
-                        "primary": "#3c608a",
-                        "primary-container": "#d2e4ff",
-                        "secondary-dim": "#505358",
-                        "primary-fixed": "#d2e4ff",
-                        "background": "#f7f9fb",
-                        "primary-dim": "#2f547d",
-                        "on-surface": "#2a3439",
-                        "on-background": "#2a3439",
-                        "tertiary-fixed-dim": "#cdd0ef",
-                        "error-dim": "#4e0309",
-                        "outline": "#717c82",
-                        "on-error-container": "#752121",
-                        "error-container": "#fe8983",
-                        "on-tertiary-fixed-variant": "#545873",
-                        "status-success": "#2e7d32",
-                        "status-success-bg": "rgba(46, 125, 50, 0.12)",
-                        "status-warning": "#b45309",
-                        "status-warning-bg": "rgba(180, 83, 9, 0.12)",
-                        "status-danger": "#9f403d",
-                        "status-danger-bg": "rgba(159, 64, 61, 0.12)",
-                        "status-info": "#3c608a",
-                        "status-info-bg": "rgba(60, 96, 138, 0.12)"
-                    },
-                    "borderRadius": {
-                        "DEFAULT": "0.25rem",
-                        "lg": "0.5rem",
-                        "xl": "0.75rem",
-                        "full": "9999px"
-                    }
-                }
-            }
-        }
-    </script>
+
 
     <!-- Global JS Config -->
     <script>
@@ -179,6 +101,10 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
 
     <!-- Favicon -->
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛠️</text></svg>">
+    <link rel="stylesheet" href="<?=BASE_URL?>/assets/css/operations.css">
+    <script defer src="<?=BASE_URL?>/assets/js/operations.js"></script>
+    <link rel="stylesheet" href="<?=BASE_URL?>/assets/css/desk.css?v=<?=filemtime(BASE_PATH.'/assets/css/desk.css')?>">
+    <script defer src="<?=BASE_URL?>/assets/js/desk.js?v=<?=filemtime(BASE_PATH.'/assets/js/desk.js')?>"></script>
 </head>
-<body class="bg-surface text-on-surface antialiased font-body overflow-x-hidden">
+<body data-page="<?=htmlspecialchars(basename($_SERVER['SCRIPT_NAME'],'.php'))?>" class="sk-app bg-surface text-on-surface antialiased font-body overflow-x-hidden">
 <div class="flex min-h-screen">

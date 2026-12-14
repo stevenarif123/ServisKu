@@ -25,11 +25,12 @@ $service = db_one(
      JOIN customers c ON c.id = s.customer_id
      LEFT JOIN users u ON u.id = s.technician_id
      LEFT JOIN users r ON r.id = s.received_by
-     WHERE s.id = ?", [$id]
+     WHERE s.id = ? AND s.deleted_at IS NULL", [$id]
 );
 
 if (!$service) { http_response_code(404); die('Servis tidak ditemukan'); }
 
+$handoff=db_one("SELECT 1 FROM sqlite_master WHERE name='service_handoffs'") ? db_one('SELECT h.*, u.full_name FROM service_handoffs h JOIN users u ON u.id=h.actor_id WHERE service_id=?',[$id]) : null;
 $parts     = db_query(
     "SELECT sd.*, i.name AS part_name, i.category
      FROM service_details sd JOIN inventory i ON i.id = sd.inventory_id
@@ -41,7 +42,9 @@ $photos     = $service['photos'] ? json_decode($service['photos'], true) : [];
 $shopName   = get_setting('shop_name', APP_NAME);
 $shopAddr   = get_setting('shop_address', '');
 $shopPhone  = get_setting('shop_phone', '');
-$tcText     = get_setting('tc_text', '');
+$intake = db_one("SELECT 1 FROM sqlite_master WHERE name='service_intakes'")
+    ? db_one('SELECT terms,terms_version FROM service_intakes WHERE service_id=?',[$id]) : null;
+$tcText = $intake['terms'] ?? 'Arsip syarat untuk tiket lama tidak tersedia.';
 
 // Generate QR Code URL (berisi service_number untuk scan di kasir)
 $qrUrl = null;
@@ -61,21 +64,26 @@ $discount = (float) ($service['discount'] ?? 0);
 $computedTotalBill = max(0, $partsTotal + $serviceFee - $discount);
 $totalBill = max((float) ($service['total_bill'] ?? 0), $computedTotalBill);
 $paidAmount = (float) ($service['paid_amount'] ?? 0);
-$remainingBill = max(0, $totalBill - $paidAmount);
+$remainingBill = $service['status'] === 'batal' ? 0 : max(0, $totalBill - $paidAmount);
 $paymentDateText = !empty($service['paid_at']) ? formatDate((string) $service['paid_at']) : 'Belum tercatat';
 
 $paymentHistory = [];
 if ($isPaymentReceipt) {
-    $paymentHistory = db_query(
-        "SELECT f.amount, f.created_at, f.description, f.receipt_photo,
-                u.full_name AS cashier_name
-         FROM finance_logs f
-         LEFT JOIN users u ON u.id = f.user_id
-         WHERE f.type = 'pendapatan'
-           AND f.description LIKE ?
-         ORDER BY f.id ASC",
-        ['%Pembayaran servis ' . $service['service_number'] . '%']
-    );
+    $corrections = db_one("SELECT 1 FROM sqlite_master WHERE name='payment_corrections'")
+        ? db_query("SELECT id,kind,amount,quantity,method,decided_at FROM payment_corrections
+            WHERE service_id=? AND status='approved' ORDER BY id", [$id]) : [];
+    $refunded = array_sum(array_column($corrections,'amount'));
+    $paymentHistory = db_one("SELECT 1 FROM sqlite_master WHERE name='payment_journal'")
+        ? db_query("SELECT j.received AS amount, f.created_at, f.description, u.full_name AS cashier_name
+            FROM payment_journal j JOIN finance_logs f ON f.id=j.finance_log_id
+            JOIN users u ON u.id=j.received_by WHERE j.service_id=? ORDER BY j.id", [$id]) : [];
+    if (!$paymentHistory) {
+        $label = 'Pembayaran servis ' . $service['service_number'];
+        $paymentHistory = db_query("SELECT f.amount,f.created_at,f.description,u.full_name AS cashier_name
+            FROM finance_logs f LEFT JOIN users u ON u.id=f.user_id
+            WHERE f.type='pendapatan' AND f.description IN (?,?,?) ORDER BY f.id",
+            [$label, $label.' (DP)', $label.' (Lunas)']);
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -129,16 +137,16 @@ if ($isPaymentReceipt) {
             .nota-card { box-shadow: none; border-radius: 0; }
         }
     </style>
-</head>
-<body>
+<link media="screen" rel="stylesheet" href="<?=BASE_URL?>/assets/css/desk.css?v=<?=filemtime(BASE_PATH.'/assets/css/desk.css')?>"></head>
+<body class="sk-print cetak-nota">
 <div class="nota-wrapper">
 
     <!-- Action Bar (hanya tampil di layar, tidak tercetak) -->
     <div class="print-bar no-print">
         <div style="display:flex;align-items:center;gap:var(--sp-md);">
-            <a href="<?= BASE_URL ?>/index.php" style="color:var(--text-muted);font-size:0.85rem;">← Dashboard</a>
+            <a href="<?= BASE_URL ?>/index.php" style="color:var(--text-muted);font-size:0.85rem;">← Beranda</a>
             <span style="color:var(--text-muted)">|</span>
-            <a href="<?= BASE_URL ?>/workshop.php?id=<?= $id ?>" style="color:var(--text-muted);font-size:0.85rem;">🔧 Workshop</a>
+            <a href="<?= BASE_URL ?>/workshop.php?id=<?= $id ?>" style="color:var(--text-muted);font-size:0.85rem;">Workshop</a>
         </div>
         <div style="display:flex;gap:var(--sp-sm);">
             <?php if (!$isPaymentReceipt && !empty($service['customer_phone'])): ?>
@@ -147,9 +155,9 @@ if ($isPaymentReceipt) {
                 $serviceData = array_merge($service, ['customer_name' => $service['customer_name']]);
                 $waLink = generateWALinkForService($serviceData, 'status_antrian');
             ?>
-            <a href="<?= $waLink ?>" target="_blank" class="btn btn-wa btn-sm">💬 Kirim WA</a>
+            <a href="<?= $waLink ?>" target="_blank" class="btn btn-wa btn-sm">Kirim WA</a>
             <?php endif; ?>
-            <button onclick="window.print()" class="btn btn-primary btn-sm">🖨️ Cetak Nota</button>
+            <button onclick="window.print()" class="btn btn-primary btn-sm">Cetak nota</button>
         </div>
     </div>
 
@@ -389,6 +397,27 @@ if ($isPaymentReceipt) {
             <?php endif; ?>
             <?php endif; ?>
 
+            <?php if ($isPaymentReceipt && $corrections): ?>
+            <div class="nota-section-title">KOREKSI DISETUJUI</div>
+            <?php foreach ($corrections as $correction): ?>
+                <div class="meta-row">
+                    <span>#<?= (int)$correction['id'] ?> · <?= $correction['kind'] === 'refund_dp' ? 'Pengembalian DP' : 'Retur ' . (int)$correction['quantity'] . ' unit' ?>
+                        · <?= htmlspecialchars($correction['method']) ?></span>
+                    <span>− <?= formatRupiah($correction['amount']) ?></span>
+                </div>
+            <?php endforeach; ?>
+            <div class="meta-row"><strong>Penerimaan bersih</strong><strong><?= formatRupiah($paidAmount-$refunded) ?></strong></div>
+            <?php endif; ?>
+
+            <?php if ($handoff): ?>
+            <section class="no-break" style="overflow-wrap:anywhere;margin:8pt 0">
+                <div class="nota-section-title">BUKTI SERAH TERIMA</div>
+                <p><?=htmlspecialchars($handoff['picked_at'].' UTC · Petugas '.$handoff['full_name'].' · Penerima '.$handoff['receiver']
+                    .($handoff['proxy']?' (wakil) · Izin '.$handoff['authorization']:''))?></p>
+                <p><?=htmlspecialchars('Kelengkapan '.$handoff['accessories'].' · Bukti '.$handoff['evidence'])?></p>
+                <p><?=htmlspecialchars('Garansi sampai '.($handoff['warranty_until']??'—').' '.($handoff['terms']??''))?></p>
+            </section>
+            <?php endif; ?>
             <!-- Tanda Tangan -->
             <?php if (!$isPaymentReceipt): ?>
             <div class="nota-signatures">
@@ -419,7 +448,7 @@ if ($isPaymentReceipt) {
             <?php if (!$isPaymentReceipt && $tcText): ?>
             <div class="nota-tc">
                 <strong>SYARAT & KETENTUAN:</strong>
-                <p style="white-space:pre-line;margin-top:3pt;"><?= htmlspecialchars($tcText) ?></p>
+                <p style="white-space:pre-line;margin-top:3pt;"><?= htmlspecialchars($tcText) ?><?= $intake ? '<br>Versi '.substr($intake['terms_version'],0,12) : '' ?></p>
             </div>
             <?php endif; ?>
 
@@ -429,7 +458,15 @@ if ($isPaymentReceipt) {
                     <?php if ($qrUrl): ?>
                         <img src="<?= $qrUrl ?>" alt="QR Code <?= htmlspecialchars($service['service_number']) ?>">
                     <?php else: ?>
-                        <div style="width:60pt;height:60pt;border:1px solid #ccc;margin:4pt auto;display:flex;align-items:center;justify-content:center;font-size:7pt;color:#999;">QR Code</div>
+                        <img id="ticket-code" alt="QR nomor servis" data-ticket="<?=htmlspecialchars($service['service_number'],ENT_QUOTES)?>">
+                        <script src="<?=BASE_URL?>/assets/js/qrcode.js"></script>
+                        <script>
+                            const codeImage=document.getElementById('ticket-code');
+                            const code=qrcode(0,'M');
+                            code.addData(codeImage.dataset.ticket);
+                            code.make();
+                            codeImage.src=code.createDataURL(6,24);
+                        </script>
                     <?php endif; ?>
                     <p style="font-weight:700;"><?= htmlspecialchars($service['service_number']) ?></p>
                     <p>Scan QR untuk cek status servis</p>

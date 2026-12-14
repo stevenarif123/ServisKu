@@ -1,0 +1,26 @@
+.service-flow{margin:0 0 20px;padding:16px;border:1px solid #ccd9e3;border-radius:14px;background:#f8fafc;color:#203445;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.service-flow h3{font-size:15px;font-weight:750;margin:0 0 8px}
+.service-flow h3:not(:first-child){margin-top:18px}
+.service-flow .state{color:#164d73;font-weight:700}
+.service-flow p,.service-flow small{display:block;margin:6px 0}
+.service-flow small{font-size:12px;color:#516675}
+.service-flow details{padding:10px 0;border-top:1px solid #dce4eb;margin-top:8px}
+.service-flow summary,.service-flow a{font-weight:700;cursor:pointer;color:#185680}
+.service-flow form{display:grid;gap:10px;margin-top:12px;grid-template-columns:minmax(0,1fr)}
+.service-flow label{display:grid;font-size:12px;gap:4px;font-weight:600;min-width:0;flex:1 1 120px}
+.service-flow input,.service-flow textarea,.service-flow select{font:inherit;font-size:14px;font-weight:400;color:#182e3e;background:white;padding:9px;border:1px solid #b3c4d2;border-radius:8px;width:100%;box-sizing:border-box;min-width:0}
+.service-flow .row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.service-flow .row>span{flex:1;min-width:80px}
+.service-flow .row>input{width:66px}
+.service-flow button{font:inherit;font-weight:650;background:#21587d;color:white;border-radius:8px;padding:9px 12px;cursor:pointer;border:0;flex-grow:1}
+.service-flow button.alt{background:#e4edf4;color:#194663}
+.service-flow button:disabled{opacity:.5}
+.service-flow [data-results] button{width:100%;margin-bottom:3px;text-align:left}
+.service-flow [data-lines] .row{margin-bottom:6px}
+.service-flow [data-results]:empty,.service-flow [data-lines]:empty{display:none}
+#detail-panel{position:fixed;inset:0 0 0 auto;z-index:45;max-width:100%;width:min(480px,100vw);display:flex;flex-direction:column;background:var(--surface-container-lowest,#fff);box-shadow:-4px 0 22px #152f4f20}
+#detail-panel.translate-x-full{transform:translateX(100%);visibility:hidden}
+#detail-panel.translate-x-0{transform:none;visibility:visible}
+#detail-content{overflow:auto;flex:1;min-height:0;overflow-wrap:anywhere}
+#detail-content>.p-6{padding:clamp(12px,4vw,24px)}
+.flow-label{color:#20597b;font-size:12px;font-weight:650;margin-top:6px}

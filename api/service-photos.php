@@ -24,7 +24,7 @@ if ($method === 'GET') {
                     c.name AS customer_name, c.phone AS customer_phone
              FROM services s
              JOIN customers c ON c.id = s.customer_id
-             WHERE s.id = ?",
+             WHERE s.id = ? AND s.deleted_at IS NULL",
             [$serviceId]
         );
 
@@ -45,7 +45,7 @@ if ($method === 'GET') {
     $limit = (int) ($_GET['limit'] ?? 100);
     $limit = max(1, min(200, $limit));
 
-    $where = ["s.status NOT IN ('diambil','batal')"];
+    $where = ["s.deleted_at IS NULL","s.status NOT IN ('diambil','batal')"];
     $params = [];
 
     if ($status !== '') {
@@ -54,9 +54,9 @@ if ($method === 'GET') {
     }
 
     if ($search !== '') {
-        $where[] = '(s.service_number LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR s.device_brand LIKE ? OR s.device_model LIKE ?)';
+        $where[] = '(s.service_number LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR normalized_phone(c.phone) LIKE ? OR s.device_brand LIKE ? OR s.device_model LIKE ?)';
         $kw = '%' . $search . '%';
-        $params = array_merge($params, [$kw, $kw, $kw, $kw, $kw]);
+        $params = array_merge($params, [$kw, $kw, $kw, (customerPhone($search,true) ?: '#').'%', $kw, $kw]);
     }
 
     $whereSql = implode(' AND ', $where);
@@ -123,7 +123,7 @@ if ($method === 'POST') {
     $serviceId = (int) ($_POST['service_id'] ?? 0);
     if ($serviceId <= 0) jsonError('service_id wajib diisi');
 
-    $service = db_one("SELECT id, service_number, status, photos FROM services WHERE id = ?", [$serviceId]);
+    $service = db_one("SELECT id, service_number, status, photos FROM services WHERE id = ? AND deleted_at IS NULL", [$serviceId]);
     if (!$service) jsonError('Servis tidak ditemukan', 404);
     if (($service['status'] ?? '') === 'batal') jsonError('Servis dibatalkan, foto tidak dapat ditambahkan');
 
@@ -150,9 +150,8 @@ if ($method === 'POST') {
     try {
         $pdo->beginTransaction();
 
-        db_update('services', [
-            'photos' => $newPhotosJson,
-        ], 'id = ?', [$serviceId]);
+        if (db_update('services',['photos'=>$newPhotosJson],"id=? AND deleted_at IS NULL AND status<>'batal' AND photos IS ?",
+            [$serviceId,$service['photos']])!==1) throw new DomainException('Daftar foto berubah. Muat ulang.');
 
         db_insert('service_logs', [
             'service_id' => $serviceId,
@@ -166,6 +165,7 @@ if ($method === 'POST') {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
+        foreach ($uploadedPaths as $uploadedPath) deleteUploadedFile($uploadedPath);
         jsonError(APP_DEBUG ? ('Gagal menyimpan foto: ' . $e->getMessage()) : 'Gagal menyimpan foto servis');
     }
 
@@ -190,7 +190,7 @@ if ($method === 'DELETE') {
     $normalizedPath = normalizePhotoPath($path);
     if ($normalizedPath === '') jsonError('Path foto tidak valid');
 
-    $service = db_one("SELECT id, service_number, photos FROM services WHERE id = ?", [$serviceId]);
+    $service = db_one("SELECT id, service_number, photos FROM services WHERE id = ? AND deleted_at IS NULL", [$serviceId]);
     if (!$service) jsonError('Servis tidak ditemukan', 404);
 
     $existingPhotos = parsePhotoList($service['photos'] ?? null);
@@ -198,6 +198,12 @@ if ($method === 'DELETE') {
         jsonError('Foto tidak ditemukan pada servis ini', 404);
     }
 
+    if (db_one("SELECT 1 FROM sqlite_master WHERE name='service_intakes'")) {
+        $intake=db_one('SELECT photos FROM service_intakes WHERE service_id=?',[$serviceId]);
+        if ($intake && in_array($normalizedPath,parsePhotoList($intake['photos']),true)) {
+            jsonError('Foto kondisi awal terkunci pada bukti penerimaan.',409);
+        }
+    }
     $updatedPhotos = array_values(array_filter($existingPhotos, fn($p) => $p !== $normalizedPath));
     $updatedJson = empty($updatedPhotos) ? null : json_encode($updatedPhotos, JSON_UNESCAPED_UNICODE);
 
@@ -207,9 +213,8 @@ if ($method === 'DELETE') {
     try {
         $pdo->beginTransaction();
 
-        db_update('services', [
-            'photos' => $updatedJson,
-        ], 'id = ?', [$serviceId]);
+        if (db_update('services',['photos'=>$updatedJson],'id=? AND deleted_at IS NULL AND photos IS ?',
+            [$serviceId,$service['photos']])!==1) throw new DomainException('Daftar foto berubah. Muat ulang.');
 
         db_insert('service_logs', [
             'service_id' => $serviceId,

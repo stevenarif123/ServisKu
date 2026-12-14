@@ -1,6 +1,6 @@
 <?php
 // =============================================================================
-// ServisKu - Halaman Supplier & Purchase Order
+// ServisKu - Halaman Pemasok dan pesanan
 // =============================================================================
 define('BASE_PATH', __DIR__);
 require_once BASE_PATH . '/includes/config.php';
@@ -10,26 +10,27 @@ require_once BASE_PATH . '/includes/helpers.php';
 
 requireRole(['admin', 'kasir']);
 
-$pageTitle  = 'Supplier & Purchase Order';
+$pageTitle  = 'Pemasok dan pesanan';
 $activePage = 'supplier';
 
 include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
+if (!empty($_GET['po_id'])) include BASE_PATH.'/templates/po-detail.php';
 ?>
 
-<div class="p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-6">
+<div class="sk-section p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-6">
     <!-- Page Header -->
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-on-surface flex items-center gap-2">
                 <span class="material-symbols-outlined text-primary">local_shipping</span>
-                Supplier & Purchase Order
+                Pemasok dan pesanan
             </h1>
-            <p class="text-sm text-on-surface-variant mt-1">Kelola supplier dan pembelian stok</p>
+            <p class="text-sm text-on-surface-variant mt-1">Buat pesanan pembelian (PO), minta persetujuan, lalu catat barang yang diterima.</p>
         </div>
         <div class="flex gap-2">
             <button onclick="openModal('modal-add-supplier')" class="px-4 py-2.5 bg-primary text-on-primary rounded-xl font-bold text-sm shadow-sm hover:bg-primary-dim transition-all flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px]">person_add</span> Tambah Supplier
+                <span class="material-symbols-outlined text-[18px]">person_add</span> Tambah pemasok
             </button>
             <button onclick="openModal('modal-create-po')" class="px-4 py-2.5 bg-surface-container border border-outline-variant/30 text-on-surface rounded-xl font-bold text-sm shadow-sm hover:bg-surface-container-highest transition-all flex items-center gap-2">
                 <span class="material-symbols-outlined text-[18px]">add_shopping_cart</span> Buat PO
@@ -39,8 +40,8 @@ include BASE_PATH . '/templates/sidebar.php';
 
     <!-- Tabs -->
     <div class="tab-nav flex gap-1 bg-surface-container rounded-xl p-1">
-        <button class="tab-btn active flex-1 px-4 py-2.5 rounded-lg text-sm font-bold transition-all" data-tab="tab-suppliers">Supplier</button>
-        <button class="tab-btn flex-1 px-4 py-2.5 rounded-lg text-sm font-bold transition-all" data-tab="tab-po">Purchase Orders</button>
+        <button class="tab-btn active flex-1 px-4 py-2.5 rounded-lg text-sm font-bold transition-all" data-tab="tab-suppliers">Pemasok</button>
+        <button class="tab-btn flex-1 px-4 py-2.5 rounded-lg text-sm font-bold transition-all" data-tab="tab-po">Pesanan pembelian</button>
     </div>
 
     <!-- Tab: Suppliers -->
@@ -49,11 +50,11 @@ include BASE_PATH . '/templates/sidebar.php';
             <div class="p-4 border-b border-outline-variant/10 flex items-center gap-3">
                 <div class="relative flex-1 max-w-sm">
                     <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">search</span>
-                    <input type="text" id="supplier-search" placeholder="Cari supplier..." class="w-full pl-10 pr-4 py-2 bg-surface-container border border-outline-variant/30 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none" oninput="loadSuppliers()">
+                    <input type="text" id="supplier-search" placeholder="Cari pemasok…" class="w-full pl-10 pr-4 py-2 bg-surface-container border border-outline-variant/30 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none" oninput="loadSuppliers()">
                 </div>
             </div>
             <div id="supplier-list" class="divide-y divide-outline-variant/10">
-                <div class="p-8 text-center text-on-surface-variant text-sm">Memuat data supplier...</div>
+                <div class="p-8 text-center text-on-surface-variant text-sm">Memuat pemasok…</div>
             </div>
         </div>
     </div>
@@ -64,9 +65,9 @@ include BASE_PATH . '/templates/sidebar.php';
             <div class="p-4 border-b border-outline-variant/10 flex items-center gap-3 flex-wrap">
                 <select id="po-filter-status" class="px-3 py-2 bg-surface-container border border-outline-variant/30 rounded-xl text-sm font-medium focus:border-primary outline-none" onchange="loadPurchaseOrders()">
                     <option value="">Semua Status</option>
-                    <option value="draft">Draft</option>
+                    <option value="draft">Draf</option>
                     <option value="ordered">Dipesan</option>
-                    <option value="partial">Partial</option>
+                    <option value="partial">Diterima sebagian</option>
                     <option value="received">Diterima</option>
                     <option value="cancelled">Dibatalkan</option>
                 </select>
@@ -78,13 +79,13 @@ include BASE_PATH . '/templates/sidebar.php';
     </div>
 </div>
 
-<!-- Modal Tambah Supplier -->
+<!-- Modal Tambah pemasok -->
 <div class="fixed inset-0 z-50 bg-inverse-surface/40 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-300 opacity-0 pointer-events-none" id="modal-add-supplier">
     <div class="bg-surface-container-lowest rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform scale-95 transition-transform duration-300">
         <div class="p-5 border-b border-outline-variant/20 flex justify-between items-center bg-surface-container-low/50">
             <h3 class="text-lg font-bold text-on-surface flex items-center gap-2">
                 <span class="material-symbols-outlined text-primary">person_add</span>
-                <span id="supplier-modal-title">Tambah Supplier</span>
+                <span id="supplier-modal-title">Tambah pemasok</span>
             </h3>
             <button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant" onclick="closeModal('modal-add-supplier')">
                 <span class="material-symbols-outlined text-lg">close</span>
@@ -93,12 +94,12 @@ include BASE_PATH . '/templates/sidebar.php';
         <div class="p-6 space-y-4">
             <input type="hidden" id="supplier-id">
             <div>
-                <label class="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-1.5">Nama Supplier *</label>
+                <label class="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-1.5">Nama pemasok *</label>
                 <input type="text" id="supplier-name" class="w-full px-3 py-2.5 bg-surface-container border border-outline-variant/30 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none font-medium">
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-1.5">Contact Person</label>
+                    <label class="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-1.5">Narahubung</label>
                     <input type="text" id="supplier-contact" class="w-full px-3 py-2.5 bg-surface-container border border-outline-variant/30 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none">
                 </div>
                 <div>
@@ -123,7 +124,7 @@ include BASE_PATH . '/templates/sidebar.php';
     <div class="bg-surface-container-lowest rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform scale-95 transition-transform duration-300">
         <div class="p-5 border-b border-outline-variant/20 flex justify-between items-center bg-surface-container-low/50">
             <h3 class="text-lg font-bold text-on-surface flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary">add_shopping_cart</span> Buat Purchase Order
+                <span class="material-symbols-outlined text-primary">add_shopping_cart</span> Buat pesanan pembelian
             </h3>
             <button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant" onclick="closeModal('modal-create-po')">
                 <span class="material-symbols-outlined text-lg">close</span>
@@ -132,7 +133,7 @@ include BASE_PATH . '/templates/sidebar.php';
         <div class="p-6 space-y-4">
             <div>
                 <label class="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-1.5">Supplier *</label>
-                <input type="text" id="po-supplier-search" placeholder="Cari supplier..." class="w-full px-3 py-2.5 bg-surface-container border border-outline-variant/30 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none" oninput="searchPOSupplier(this.value)">
+                <input type="text" id="po-supplier-search" placeholder="Cari pemasok…" class="w-full px-3 py-2.5 bg-surface-container border border-outline-variant/30 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none" oninput="searchPOSupplier(this.value)">
                 <input type="hidden" id="po-supplier-id">
                 <div id="po-supplier-results" class="hidden mt-1 bg-surface-container-lowest border border-outline-variant/30 rounded-xl shadow-lg max-h-40 overflow-y-auto"></div>
             </div>
@@ -153,7 +154,7 @@ include BASE_PATH . '/templates/sidebar.php';
         </div>
         <div class="p-5 border-t border-outline-variant/20 bg-surface-container flex justify-end gap-3">
             <button class="px-5 py-2.5 rounded-xl text-on-surface font-bold text-sm bg-surface-container-lowest hover:bg-surface-container border border-outline-variant/30" onclick="closeModal('modal-create-po')">Batal</button>
-            <button class="px-5 py-2.5 bg-primary hover:bg-primary-dim text-on-primary rounded-xl font-bold text-sm shadow-sm" onclick="createPO()">Buat PO</button>
+            <button class="px-5 py-2.5 bg-primary hover:bg-primary-dim text-on-primary rounded-xl font-bold text-sm shadow-sm" onclick="createPO(this)">Buat PO</button>
         </div>
     </div>
 </div>
@@ -174,7 +175,7 @@ async function loadSuppliers() {
     const list = document.getElementById('supplier-list');
 
     if (!res.success || !res.data?.length) {
-        list.innerHTML = '<div class="p-8 text-center text-on-surface-variant text-sm">Tidak ada supplier ditemukan</div>';
+        list.innerHTML = '<div class="p-8 text-center text-on-surface-variant text-sm">Tidak ada pemasok yang cocok</div>';
         return;
     }
 
@@ -237,7 +238,7 @@ async function loadPurchaseOrders() {
     const list = document.getElementById('po-list');
 
     if (!res.success || !res.data?.orders?.length) {
-        list.innerHTML = '<div class="p-8 text-center text-on-surface-variant text-sm">Tidak ada PO ditemukan</div>';
+        list.innerHTML = '<div class="p-8 text-center text-on-surface-variant text-sm">Belum ada pesanan yang sesuai</div>';
         return;
     }
 
@@ -248,13 +249,13 @@ async function loadPurchaseOrders() {
             <div>
                 <div class="font-bold text-on-surface flex items-center gap-2">
                     ${escHtml(po.po_number)}
-                    <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full ${statusColors[po.status] || ''}">${escHtml(po.status)}</span>
+                    <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full ${statusColors[po.status] || ''}">${escHtml(({draft:'Draf',ordered:'Dipesan',partial:'Diterima sebagian',received:'Diterima',cancelled:'Dibatalkan'})[po.status] || po.status)}</span>
                 </div>
                 <div class="text-xs text-on-surface-variant mt-0.5">${escHtml(po.supplier_name)} · ${escHtml(po.order_date?.split(' ')[0] || '-')}</div>
                 <div class="text-sm font-bold text-primary mt-1">${formatRupiah(po.total || 0)}</div>
             </div>
             <div class="flex gap-1">
-                <button class="px-3 py-1.5 text-xs font-bold bg-primary/10 text-primary rounded-lg hover:bg-primary/20" onclick="viewPO(${po.id})">Detail</button>
+                <button class="px-3 py-1.5 text-xs font-bold bg-primary/10 text-primary rounded-lg hover:bg-primary/20" onclick="viewPO(${po.id})">Buka PO</button>
             </div>
         </div>
     `).join('');
@@ -262,20 +263,25 @@ async function loadPurchaseOrders() {
 
 let poSupplierTimer = null;
 async function searchPOSupplier(q) {
+    document.getElementById('po-supplier-id').value = '';
     clearTimeout(poSupplierTimer);
     const results = document.getElementById('po-supplier-results');
     if (!q || q.length < 2) { results.classList.add('hidden'); return; }
 
     poSupplierTimer = setTimeout(async () => {
         const res = await api(`${BASE_URL}/api/suppliers.php`, { params: { action: 'search', q, limit: 5 } });
+        if (q !== document.getElementById('po-supplier-search').value) return;
         if (!res.success || !res.data?.length) { results.classList.add('hidden'); return; }
 
-        results.innerHTML = res.data.map(s => `
-            <button type="button" class="w-full text-left px-3 py-2 hover:bg-surface-container text-sm border-b last:border-0" onclick="selectPOSupplier(${s.id}, '${escHtml(s.name)}')">
-                <div class="font-semibold">${escHtml(s.name)}</div>
-                <div class="text-xs text-on-surface-variant">${escHtml(s.phone || '-')}</div>
-            </button>
-        `).join('');
+        results.replaceChildren(...res.data.map(s => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'w-full text-left px-3 py-2 hover:bg-surface-container text-sm border-b last:border-0';
+            item.innerHTML = `<div class="font-semibold">${escHtml(s.name)}</div>
+                <div class="text-xs text-on-surface-variant">${escHtml(s.phone || '')}</div>`;
+            item.addEventListener('click', () => selectPOSupplier(s.id, s.name));
+            return item;
+        }));
         results.classList.remove('hidden');
     }, 250);
 }
@@ -286,30 +292,17 @@ function selectPOSupplier(id, name) {
     document.getElementById('po-supplier-results').classList.add('hidden');
 }
 
-async function createPO() {
+async function createPO(button) {
     const supplierId = document.getElementById('po-supplier-id').value;
     if (!supplierId) { toast.error('Pilih supplier terlebih dahulu'); return; }
 
     const shipping = parseFloat(document.getElementById('po-shipping').value.replace(/[^0-9]/g, '')) || 0;
-    const res = await api(`${BASE_URL}/api/purchase-orders.php?action=create`, {
-        method: 'POST',
-        body: {
-            supplier_id: parseInt(supplierId),
-            expected_date: document.getElementById('po-expected-date').value || null,
-            shipping_cost: shipping,
-            notes: document.getElementById('po-notes').value.trim(),
-        }
-    });
-
-    if (res.success) {
-        toast.success(res.message);
-        closeModal('modal-create-po');
-        loadPurchaseOrders();
-        // Open PO detail for adding items
-        if (res.data?.id) viewPO(res.data.id);
-    } else {
-        toast.error(res.message);
-    }
+    return submitTransaction('po.create', `${BASE_URL}/api/purchase-orders.php?action=create`, {
+        supplier_id: Number(supplierId),
+        expected_date: document.getElementById('po-expected-date').value || null,
+        shipping_cost: shipping,
+        notes: document.getElementById('po-notes').value.trim(),
+    }, [button], data => viewPO(data.id));
 }
 
 function viewPO(id) {

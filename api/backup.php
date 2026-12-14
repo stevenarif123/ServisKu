@@ -13,6 +13,21 @@ requireRole(['admin']);
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
+require_once BASE_PATH . '/includes/backup-runner.php';
+if (fullBackupEnabled()) {
+    requireRole(['admin']);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_GET['action'] ?? '') === 'list-full') {
+        try {
+            jsonSuccess(runFullBackup('list'));
+        } catch (Throwable $error) {
+            jsonError('Daftar cadangan lengkap tidak dapat dibaca. Periksa Node dan lokasi cadangan.', 503);
+        }
+    }
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'DELETE' && str_starts_with((string)($_GET['filename'] ?? ''), 'servisku_set_')) {
+        jsonError('Cadangan lengkap dikelola melalui rotasi dan arsip privat.', 409);
+    }
+}
+
 $backupDir = BASE_PATH . '/backups';
 if (!is_dir($backupDir)) mkdir($backupDir, 0755, true);
 
@@ -31,7 +46,26 @@ if ($method === 'GET') {
             ];
         }
         // Sort by date descending
-        usort($backups, fn($a, $b) => strcmp($b['date'], $a['date']));
+    if (fullBackupEnabled()) {
+        try {
+            $sets = runFullBackup('list');
+        } catch (Throwable $error) {
+            jsonError('Gagal memuat cadangan lengkap. Periksa lokasi dan konfigurasi Node.', 503);
+        }
+        foreach ($sets['items'] as $set) {
+            $backups[] = [
+                'filename' => $set['id'],
+                'name' => $set['id'],
+                'date' => date('Y-m-d H:i:s', strtotime($set['createdAt'])),
+                'size' => (int)$set['size'],
+                'size_kb' => round($set['size'] / 1024, 1),
+                'type' => 'full',
+                'files' => $set['files'],
+                'restore_mode' => 'separate_directory',
+            ];
+        }
+    }
+    usort($backups, fn($a, $b) => strcmp($b['date'], $a['date']));
         jsonSuccess($backups);
     }
 
@@ -43,6 +77,16 @@ if ($method === 'POST') {
     $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
 
     if ($action === 'create') {
+        if (fullBackupEnabled()) {
+            try {
+                $full = createFullBackup();
+            } catch (Throwable $error) {
+                $code = preg_match('/^[A-Z0-9_]+$/D', $error->getMessage()) ? $error->getMessage() : 'BACKUP_GAGAL';
+                jsonError('Cadangan lengkap gagal. ' . $code, 503);
+            }
+            logAudit('backup_create', 'system', 0, null, ['type' => 'full_backup', 'quantity' => $full['files']]);
+            jsonSuccess($full, fullBackupMessage($full));
+        }
         $timestamp = date('Ymd_His');
         $backupFile = $backupDir . "/servisku_backup_{$timestamp}.db";
 
@@ -72,6 +116,9 @@ if ($method === 'POST') {
     }
 
     if ($action === 'restore') {
+        if (fullBackupEnabled()) {
+            jsonError('Mode cadangan lengkap aktif. Uji pemulihan di lokasi terpisah sebelum mengganti data toko.', 409);
+        }
         $filename = trim($data['filename'] ?? '');
         if (empty($filename)) jsonError('Nama file backup wajib diisi');
 

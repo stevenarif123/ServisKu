@@ -28,7 +28,7 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="p-6 lg:p-8 min-h-[calc(100vh-64px)]">
+<div class="sk-section p-6 lg:p-8 min-h-[calc(100vh-64px)]">
     <div class="max-w-2xl mx-auto space-y-6">
 
         <!-- Header -->
@@ -36,7 +36,7 @@ include BASE_PATH . '/templates/sidebar.php';
             <span class="material-symbols-outlined text-primary text-3xl">chat</span>
             <div>
                 <h1 class="text-2xl font-bold text-on-surface">WhatsApp Gateway</h1>
-                <p class="text-sm text-on-surface-variant">Koneksi WhatsApp untuk kirim pesan otomatis</p>
+                <p class="text-sm text-on-surface-variant">Periksa koneksi perangkat dan status pengiriman pesan.</p>
             </div>
         </div>
 
@@ -57,7 +57,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <span class="material-symbols-outlined text-yellow-600 text-[18px] mt-0.5">warning</span>
                 <div class="text-xs text-yellow-800">
                     <p class="font-bold">Risiko</p>
-                    <p class="mt-0.5">Fitur ini menggunakan protokol tidak resmi. Nomor WA dapat di-banned tanpa peringatan oleh Meta.</p>
+                    <p class="mt-0.5">Fitur ini menggunakan protokol tidak resmi. Nomor WA dapat diblokir tanpa peringatan oleh Meta.</p>
                 </div>
             </div>
         </div>

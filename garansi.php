@@ -1,6 +1,6 @@
 <?php
 // =============================================================================
-// ServisKu - Halaman Garansi & After-Sales (CRM)
+// ServisKu - Halaman Penyerahan dan garansi (CRM)
 // =============================================================================
 define('BASE_PATH', __DIR__);
 require_once BASE_PATH . '/includes/config.php';
@@ -11,7 +11,7 @@ require_once BASE_PATH . '/includes/wa-helper.php';
 
 requireRole(['admin', 'kasir', 'teknisi']);
 
-$pageTitle  = 'Garansi & After-Sales';
+$pageTitle  = 'Penyerahan dan garansi';
 $activePage = 'garansi';
 
 $tab = $_GET['tab'] ?? 'garansi';
@@ -22,7 +22,7 @@ if ($tab === 'garansi') {
     $pageNum   = max(1, (int)($_GET['page'] ?? 1));
     $perPage   = 20;
 
-    $where  = ["s.status = 'diambil' AND s.warranty_until IS NOT NULL"];
+    $where  = ["s.deleted_at IS NULL AND s.status = 'diambil' AND s.warranty_until IS NOT NULL"];
     $params = [];
     if ($search) {
         $where[]  = "(s.service_number LIKE ? OR c.name LIKE ? OR c.phone LIKE ?)";
@@ -58,23 +58,24 @@ if ($tab === 'pengambilan') {
                 s.status, s.total_bill, s.payment_status, s.completed_at,
                 c.name AS customer_name, c.phone AS customer_phone
          FROM services s JOIN customers c ON c.id = s.customer_id
-         WHERE s.status IN ('selesai','siap_diambil') AND s.payment_status = 'lunas'
+         WHERE s.deleted_at IS NULL AND s.status='siap_diambil' AND s.payment_status = 'lunas'
          ORDER BY s.completed_at ASC"
     );
 }
 
 include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
+if (isKasir()) include BASE_PATH.'/templates/aftercare.php';
 ?>
 
-<div class="px-6 py-8 w-full max-w-7xl mx-auto">
+<div class="sk-section px-6 py-8 w-full max-w-7xl mx-auto">
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <div>
             <h1 class="text-2xl font-bold text-on-surface flex items-center gap-2">
                 <span class="material-symbols-outlined text-primary bg-primary/10 rounded-xl p-2">verified_user</span>
-                Garansi & After-Sales
+                Penyerahan dan garansi
             </h1>
-            <p class="text-sm text-on-surface-variant mt-1.5">Kelola garansi, reminder, dan pengambilan barang</p>
+            <p class="text-sm text-on-surface-variant mt-1.5">Periksa kesiapan unit, catat penyerahan, dan telusuri tiket garansi.</p>
         </div>
     </div>
 
@@ -82,7 +83,7 @@ include BASE_PATH . '/templates/sidebar.php';
     <div class="flex flex-wrap items-center gap-2 mb-6 bg-surface-container-low p-1.5 rounded-2xl w-fit border border-outline-variant/20 shadow-sm">
         <?php foreach ([
             'garansi'      => ['icon' => 'verified_user', 'label' => 'Garansi'],
-            'maintenance'  => ['icon' => 'notifications_active', 'label' => 'Reminder'],
+            'maintenance'  => ['icon' => 'notifications_active', 'label' => 'Pengingat'],
             'pengambilan'  => ['icon' => 'package_2', 'label' => 'Pengambilan'],
         ] as $t => $item): ?>
         <a href="?tab=<?= $t ?>" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-sm
@@ -162,6 +163,7 @@ include BASE_PATH . '/templates/sidebar.php';
                                 <a href="https://wa.me/<?= formatPhoneWA($svc['customer_phone']) ?>" target="_blank" class="w-9 h-9 rounded-xl flex items-center justify-center text-[#25D366] bg-[#25D366]/10 hover:bg-[#25D366]/20 transition-colors tooltip" title="Chat WhatsApp">
                                     <span class="material-symbols-outlined text-[18px]">chat</span>
                                 </a>
+                                <?php if (isKasir()): ?><a class="text-primary font-bold" href="?claim=<?=(int)$svc['id']?>">Klaim</a><?php endif; ?>
                                 <a href="<?= BASE_URL ?>/cetak-nota.php?id=<?= $svc['id'] ?>" target="_blank" class="w-9 h-9 rounded-xl flex items-center justify-center text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-colors tooltip" title="Cetak Nota">
                                     <span class="material-symbols-outlined text-[18px]">print</span>
                                 </a>
@@ -193,8 +195,8 @@ include BASE_PATH . '/templates/sidebar.php';
             <div class="w-20 h-20 bg-status-warning/10 text-status-warning rounded-full flex items-center justify-center mb-6">
                 <span class="material-symbols-outlined text-4xl">notifications_active</span>
             </div>
-            <h3 class="text-xl font-bold text-on-surface mb-2">Tidak Ada Reminder Maintenance</h3>
-            <p class="text-on-surface-variant">Reminder otomatis muncul setelah <?= get_setting('maintenance_reminder_days','180') ?> hari dari batas servis.</p>
+            <h3 class="text-xl font-bold text-on-surface mb-2">Belum ada pengingat perawatan</h3>
+            <p class="text-on-surface-variant">Pengingat muncul setelah <?= get_setting('maintenance_reminder_days','180') ?> hari dari batas servis.</p>
         </div>
         <?php else: ?>
         <div class="overflow-x-auto">
@@ -225,11 +227,7 @@ include BASE_PATH . '/templates/sidebar.php';
                         </td>
                         <td class="px-6 py-4">
                             <div class="flex justify-center">
-                            <?php if ($m['wa_link']): ?>
-                                <a href="<?= htmlspecialchars($m['wa_link']) ?>" target="_blank" class="px-4 py-2 bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-sm">
-                                    <span class="material-symbols-outlined text-[16px]">chat</span>Kirim WA
-                                </a>
-                            <?php endif; ?>
+                            <?php if (isKasir()): ?><a href="antrean-wa.php" class="font-bold text-primary">Tinjau antrean</a><?php endif; ?>
                             </div>
                         </td>
                     </tr>
@@ -281,7 +279,7 @@ include BASE_PATH . '/templates/sidebar.php';
                                 <a href="https://wa.me/<?= formatPhoneWA($svc['customer_phone']) ?>" target="_blank" class="w-9 h-9 rounded-xl flex items-center justify-center text-[#25D366] bg-[#25D366]/10 hover:bg-[#25D366]/20 transition-colors tooltip" title="Chat WhatsApp">
                                     <span class="material-symbols-outlined text-[18px]">chat</span>
                                 </a>
-                                <button class="px-4 py-2 bg-primary hover:bg-primary-dim text-on-primary rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all focus:ring-4 focus:ring-primary/20" onclick="markPickedUp(<?= $svc['id'] ?>, '<?= htmlspecialchars($svc['service_number']) ?>')">
+                                <button class="px-4 py-2 bg-primary hover:bg-primary-dim text-on-primary rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all focus:ring-4 focus:ring-primary/20" onclick="location.href='?tab=pengambilan&amp;handoff=<?=(int)$svc['id']?>'">
                                     <span class="material-symbols-outlined text-[16px]">check_circle</span> Diambil
                                 </button>
                             </div>
@@ -296,30 +294,6 @@ include BASE_PATH . '/templates/sidebar.php';
     <?php endif; ?>
 </div>
 
-<script>
-const BASE_URL = '<?= BASE_URL ?>';
 
-async function markPickedUp(id, svcNum) {
-    confirmAction(`Tandai servis ${svcNum} sudah diambil oleh pelanggan?`, async () => {
-        const res = await api(`${BASE_URL}/api/services.php?action=status&id=${id}`, {
-            method: 'PUT',
-            body: { status: 'diambil', message: 'Barang diambil oleh pelanggan' }
-        });
-        if (res.success) {
-            toast.success('Servis ditandai sudah diambil');
-            if (res.data?.wa_link) {
-                setTimeout(() => {
-                    if (confirm('Kirim notifikasi WA ke pelanggan?')) {
-                        window.open(res.data.wa_link, '_blank');
-                    }
-                }, 800);
-            }
-            setTimeout(() => location.reload(), 1200);
-        } else {
-            toast.error(res.message);
-        }
-    }, { title: 'Konfirmasi Pengambilan', confirmText: 'Ya, Sudah Diambil' });
-}
-</script>
 
 <?php include BASE_PATH . '/templates/footer.php'; ?>

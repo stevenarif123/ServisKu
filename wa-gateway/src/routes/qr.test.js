@@ -14,6 +14,7 @@ jest.mock('../services/session-manager', () => ({
 }));
 
 const sessionManager = require('../services/session-manager');
+jest.mock('../services/whatsapp',()=>({emitter:{once:(_name,fn)=>fn(),removeListener:jest.fn()}}));
 const qrRouter = require('./qr');
 
 // Create a minimal Express app for testing
@@ -73,8 +74,8 @@ describe('GET /api/qr', () => {
 
       expect(res.status).toBe(404);
       expect(res.body).toEqual({
-        error: 'no_qr_available',
-        message: 'No QR code available. Start a session first.',
+        error: 'qr_not_ready',
+        message: 'QR code belum tersedia. Coba lagi dalam beberapa detik.',
       });
     });
   });
@@ -94,57 +95,57 @@ describe('GET /api/qr', () => {
   });
 
   describe('when state is disconnected', () => {
-    it('should return 404 no_qr_available', async () => {
+    it('should return 404 qr_not_ready', async () => {
       sessionManager.getConnectionState.mockReturnValue('disconnected');
 
       const res = await request(app).get('/api/qr');
 
       expect(res.status).toBe(404);
       expect(res.body).toEqual({
-        error: 'no_qr_available',
-        message: 'No QR code available. Start a session first.',
+        error: 'qr_not_ready',
+        message: 'QR code belum tersedia. Coba lagi dalam beberapa detik.',
       });
     });
   });
 
   describe('when state is authenticating', () => {
-    it('should return 404 no_qr_available', async () => {
+    it('should return 404 qr_not_ready', async () => {
       sessionManager.getConnectionState.mockReturnValue('authenticating');
 
       const res = await request(app).get('/api/qr');
 
       expect(res.status).toBe(404);
       expect(res.body).toEqual({
-        error: 'no_qr_available',
-        message: 'No QR code available. Start a session first.',
+        error: 'qr_not_ready',
+        message: 'QR code belum tersedia. Coba lagi dalam beberapa detik.',
       });
     });
   });
 
   describe('when state is reconnecting', () => {
-    it('should return 404 no_qr_available', async () => {
+    it('should return 404 qr_not_ready', async () => {
       sessionManager.getConnectionState.mockReturnValue('reconnecting');
 
       const res = await request(app).get('/api/qr');
 
       expect(res.status).toBe(404);
       expect(res.body).toEqual({
-        error: 'no_qr_available',
-        message: 'No QR code available. Start a session first.',
+        error: 'qr_not_ready',
+        message: 'QR code belum tersedia. Coba lagi dalam beberapa detik.',
       });
     });
   });
 
   describe('when state is banned', () => {
-    it('should return 404 no_qr_available', async () => {
+    it('should return 404 qr_not_ready', async () => {
       sessionManager.getConnectionState.mockReturnValue('banned');
 
       const res = await request(app).get('/api/qr');
 
       expect(res.status).toBe(404);
       expect(res.body).toEqual({
-        error: 'no_qr_available',
-        message: 'No QR code available. Start a session first.',
+        error: 'qr_not_ready',
+        message: 'QR code belum tersedia. Coba lagi dalam beberapa detik.',
       });
     });
   });

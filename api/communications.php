@@ -26,7 +26,7 @@ if ($method === 'GET') {
              FROM communication_logs cl
              JOIN users u ON u.id = cl.user_id
              LEFT JOIN services s ON s.id = cl.service_id
-             WHERE cl.customer_id = ?
+             WHERE cl.customer_id = ? AND s.deleted_at IS NULL
              ORDER BY cl.created_at DESC
              LIMIT 50",
             [$customerId]
@@ -44,6 +44,7 @@ if ($method === 'GET') {
              FROM communication_logs cl
              JOIN users u ON u.id = cl.user_id
              JOIN customers c ON c.id = cl.customer_id
+             JOIN services s ON s.id=cl.service_id AND s.deleted_at IS NULL
              WHERE cl.service_id = ?
              ORDER BY cl.created_at DESC
              LIMIT 30",
@@ -60,6 +61,7 @@ if ($method === 'GET') {
          JOIN users u ON u.id = cl.user_id
          JOIN customers c ON c.id = cl.customer_id
          LEFT JOIN services s ON s.id = cl.service_id
+         WHERE s.deleted_at IS NULL
          ORDER BY cl.created_at DESC
          LIMIT ?",
         [$limit]
@@ -84,6 +86,9 @@ if ($method === 'POST') {
 
     $customer = db_one("SELECT id FROM customers WHERE id = ?", [$customerId]);
     if (!$customer) jsonError('Pelanggan tidak ditemukan', 404);
+    if ($serviceId && !db_one('SELECT 1 FROM services WHERE id=? AND customer_id=? AND deleted_at IS NULL',[$serviceId,$customerId])) {
+        jsonError('Tiket aktif pelanggan tidak ditemukan.',404);
+    }
 
     $validChannels = ['whatsapp', 'sms', 'phone', 'email', 'in_person'];
     if (!in_array($channel, $validChannels)) $channel = 'whatsapp';

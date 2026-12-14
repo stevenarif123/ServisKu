@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ServisKu · Simulasi alur kerja</title>
+<style>
+@font-face{font-family:Inter;src:url(../assets/css/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--ink:#152839;--muted:#526578;--line:#dce3ea;--blue:#184fbc;--light:#ecf3ff;--teal:#076654;--sans:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:var(--ink);font:14px/1.5 var(--sans);font-variant-numeric:tabular-nums}
+button,input,select,textarea{color:inherit;font:inherit}
+button{display:inline-flex;justify-content:center;align-items:center;gap:8px;cursor:pointer;font-weight:600;background:none;border:0;padding:0 14px;min-height:44px;border-radius:9px}
+button:hover{background:#eef2f7}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #135bdd;outline-offset:3px}
+button:disabled{cursor:default;opacity:.6}
+input,textarea,select{min-height:46px;min-width:0;width:100%;background:white;border:1px solid #8395a8;border-radius:8px;padding:9px 12px}
+input::placeholder,textarea::placeholder{color:#627386;opacity:1}
+textarea{resize:vertical}
+h1,h2,h3,p,dl,dd{margin:0}
+h1,h2,h3{letter-spacing:-.035em;line-height:1.25}
+h1{font-size:clamp(26px,2.25vw,34px);font-weight:730}
+h2{font-size:22px}
+h3{font-size:17px}
+.ico{width:20px;height:20px;flex:none}
+.bar{background:white;border-bottom:1px solid var(--line)}
+.frame{width:min(1280px,94%);margin:auto}
+header .frame,.line,.head,.controls,.sum,.part{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header .frame{min-height:74px}
+.logo{display:flex;align-items:center;gap:10px;letter-spacing:-1px;font-size:22px;font-weight:780}
+.logo svg{width:34px;height:34px}
+.logo em{font-style:normal;color:var(--blue)}
+.mode{display:flex;align-items:center;gap:11px}
+.mode span,.quiet,small,dt{font-size:13px;color:var(--muted)}
+.switch{display:flex;background:#edf1f6;border-radius:12px;padding:4px;gap:4px}
+.switch button{font-size:14px;min-width:90px;color:#415568}
+.switch button[aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 4px #12254620}
+.reset{color:#42556b;padding:0 8px;font-size:13px}
+.head{margin:32px 0 23px}
+.head p{margin-top:6px;color:var(--muted)}
+.live{color:var(--teal);font-weight:600;margin-right:10px;display:inline-flex;align-items:center;gap:7px}
+.live:before{content:'';width:8px;height:8px;background:#08785d;border-radius:50%}
+.primary{background:var(--blue);color:white;box-shadow:0 2px 3px #173f7d18;min-height:46px;padding:0 18px}
+.primary:hover{background:#143f94}
+.secondary{border:1px solid #aab8c9;background:white}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(350px,32%);align-items:start;gap:22px}
+.box{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 13px #21375105;min-width:0}
+.controls{padding:20px 20px 14px}
+.search{display:flex;align-items:center;position:relative;width:100%}
+.search svg{position:absolute;left:14px;color:var(--muted)}
+.search input{padding-left:44px;border-color:#a2b1c4}
+.search kbd{position:absolute;right:12px;border:1px solid #bac6d2;color:var(--muted);border-radius:5px;padding:0 6px;background:#f7f9fb}
+.search:focus-within kbd,.search input:not(:placeholder-shown)~kbd{display:none}
+.filters{display:flex;gap:15px;margin:0 20px;flex-wrap:wrap}
+.filters button{padding:0 2px 8px;border-radius:0;gap:6px;color:#4b5f72;font-size:13px;border-bottom:3px solid transparent}
+.filters button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+.filters b{font-weight:620;font-size:12px;background:#eff3f7;padding:0 6px;border-radius:5px}
+.filters [aria-pressed=true] b{background:var(--light)}
+.entry,.labels{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1.12fr) minmax(98px,.8fr) 18px;align-items:center;text-align:left;gap:12px;padding:0 20px;width:100%}
+.labels{background:#f6f8fb;color:var(--muted);font-size:12px;font-weight:550;border-block:1px solid var(--line);min-height:40px}
+.labels span:nth-child(3),.val{text-align:right}
+.entry{border-radius:0;min-height:86px;border-bottom:1px solid #e7ecf1;line-height:1.4;padding-block:12px;font-size:14px}
+.entry:hover{background:#f6f9fe}
+.entry[aria-pressed=true]{background:#eef4ff;box-shadow:inset 4px 0 var(--blue)}
+.entry:focus-visible{outline-offset:-4px}
+.entry:last-child{border:0;border-radius:0 0 15px 15px}
+.entry .who{display:flex;align-items:center;gap:12px}
+.entry strong,.entry small{display:block}
+.entry strong{font-weight:640}
+.entry small{font-size:12px;font-weight:460;margin-top:4px}
+.entry .ico{color:#60768b;width:17px}
+.entry[aria-pressed=true] .ico{color:var(--blue)}
+.entry .thumb{background:#edf1f7;border-radius:11px;display:grid;place-items:center;width:42px;height:44px;flex:none}
+.thumb .ico{width:23px;height:23px;color:#304d6e}
+.entry[aria-pressed=true] .thumb{background:#dae8ff}
+.tag{display:inline-flex;align-items:center;gap:6px;border-radius:6px;font-size:12px;font-weight:620;padding:4px 8px;line-height:1.35;background:#e8f0ff;color:#154aa9}
+.tag.ready{background:#ddf6eb;color:#00624e}
+.tag.wait{background:#fff1d5;color:#82470a}
+.tag.flag{background:#ffebe5;color:#993514}
+.tag.done{background:#edf1f5;color:#44576b}
+.tag:before{content:'';width:6px;height:6px;background:currentColor;border-radius:50%;flex:none}
+.side{padding:22px;position:sticky;top:12px}
+.side .code{display:flex;align-items:center;gap:7px;color:#475c71;font-size:13px;font-weight:600}
+.side .code svg{width:17px}
+.product{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:21px 0 15px}
+.product h2{font-size:21px}
+.product p{margin-top:5px;color:#44586d}
+.product .ico{width:46px;height:46px;margin-inline:10px}
+.product svg{flex:none;width:82px;height:72px}
+.desc{font-size:14px;color:#42576e;overflow-wrap:anywhere}
+.rule{border:0;border-top:1px solid var(--line);margin:19px 0}
+.part{padding:5px 0;gap:10px;align-items:baseline}
+dd{font-weight:560;text-align:right;font-size:14px;overflow-wrap:anywhere}
+.sum{margin-top:12px;padding-top:14px;border-top:1px dashed #bccbdc;gap:4px;flex-wrap:wrap}
+.sum b{font-size:23px;letter-spacing:-.04em}
+.side .primary{width:100%;margin-top:21px}
+.hint{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted);margin-top:14px}
+.hint .ico{width:17px;height:17px;margin-top:1px}
+.blank{padding:44px 20px;text-align:center}
+.blank button{margin-top:12px}
+.back{display:none}
+footer{display:flex;align-items:center;gap:7px;margin:21px 0 38px;color:var(--muted);font-size:13px}
+footer .ico{width:17px}
+dialog{padding:0;width:min(460px,calc(100% - 24px));max-height:94dvh;border:0;border-radius:18px;color:inherit;box-shadow:0 24px 80px #071b3650}
+dialog::backdrop{background:#0c233465}
+form{padding:23px}
+form>.line{margin-bottom:10px}
+form .line>button{padding:0;width:44px;flex:none}
+form label{display:block;font-weight:610;font-size:14px;margin:18px 0 6px}
+form .summary{padding:14px;background:#f3f6fa;border-radius:10px;margin:14px 0}
+.check{display:flex;align-items:flex-start;gap:10px;font-weight:480;cursor:pointer}
+.check input{width:20px;height:20px;min-height:20px;accent-color:var(--blue);flex:none;margin:2px 0}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.actions .primary{flex:1}
+.quick{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+.quick button{flex:1;color:var(--blue);background:var(--light);font-size:13px}
+#err{color:#942d13;font-size:14px;font-weight:550;margin:10px 0}
+#msg:not(:empty){display:flex;align-items:center;gap:12px;border:1px solid #9ccfbd;background:#e6f7ef;color:#005640;padding:12px 16px;border-radius:10px;margin-bottom:18px}
+.sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(max-width:1140px){.work{grid-template-columns:minmax(0,1fr) 340px;gap:16px}.entry,.labels{padding-inline:15px;gap:9px}.entry .thumb{display:none}.side{padding:18px}.filters{gap:9px;margin-inline:14px}.controls{padding-inline:14px}.mode span{display:none}}
+@media(max-width:940px){.work{display:block}.side{display:none;position:static}.show .side{display:block}.show .list,.show .head{display:none}.show .work{margin-top:16px}.back{display:flex;color:var(--blue);margin:-6px 0 10px -11px}.entry .thumb{display:grid}.entry[aria-pressed=true]{background:white;box-shadow:none}.product{justify-content:flex-start}.product svg{order:-1}.head{margin:24px 0 18px}.switch button{min-width:0}}
+@media(max-width:680px){
+.frame{width:calc(100% - 28px)}
+header .frame{flex-wrap:wrap;padding:9px 0 11px;gap:4px}
+.logo{font-size:20px}.logo svg{width:30px;height:30px}
+.mode{order:3;width:100%}.switch{width:100%}.switch button{flex:1;padding-inline:5px}
+.reset{font-size:12px}.head{flex-wrap:wrap;gap:10px;margin:20px 0 14px}
+.head>div{display:contents}.head p{flex-basis:100%;order:3;margin:0;font-size:13px}
+h1{font-size:23px}.head .primary{padding-inline:10px;font-size:13px;gap:4px}
+.controls{padding:13px 12px 10px}.filters{gap:6px 12px;margin:0 12px}.filters button{font-size:13px;padding:0 0 4px;gap:4px}
+.labels,.entry .thumb,kbd{display:none}
+#entries{border-top:1px solid var(--line)}
+.entry{grid-template-columns:minmax(0,1fr) auto 16px;gap:8px;padding:13px 12px}
+.entry .state{grid-row:2;grid-column:1/3;display:flex;align-items:center;gap:8px}
+.state small{margin:0}.entry .who{grid-column:1;grid-row:1}.entry .val{grid-column:2;grid-row:1}.entry>.ico{grid-column:3;grid-row:1/3}
+.entry .val small{font-size:11px}.entry strong{font-size:13px}.entry small{font-size:12px}
+input,select,textarea{font-size:16px}.side{padding:15px}.product h2{font-size:19px}.product svg{width:60px}.product{gap:10px}
+footer{align-items:flex-start}footer .ico{margin-top:2px}
+form{padding:17px}.actions{flex-wrap:wrap}.actions .primary{padding:9px 10px}
+}
+@media(max-width:375px){h1{font-size:21px}.head .primary{font-size:12px;padding:0 8px}.head{gap:8px}.entry small{font-size:11.5px}.filters{gap:7px}.filters button{font-size:12px}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="frame">
+<div class="logo"><svg aria-hidden="true" viewBox="0 0 36 36"><rect width="36" height="36" fill="#184fbc" rx="10"/><path d="M24 9h-8l-5 5 4 4h6l4 4-5 5h-8" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="25" cy="9" r="2.4" fill="#7ce7cc"/></svg><span>Servis<em>Ku</em></span></div>
+<div class="mode"><span>Simulasi peran</span><nav class="switch" aria-label="Pilih peran simulasi" id="roles"></nav></div>
+<button id="reset" class="reset">Ulangi simulasi</button>
+</div></header>
+<main class="frame" id="app">
+<div class="head" id="head"></div>
+<div id="msg" role="status"></div>
+<div class="work">
+<section class="box list" aria-label="Daftar pekerjaan">
+<div class="controls"><label class="search" id="searchBox"><span class="sr">Cari pekerjaan</span><input type="search" id="find" autocomplete="off"><kbd>Alt K</kbd></label></div>
+<div id="filters" class="filters" role="group" aria-label="Filter pekerjaan"></div>
+<div class="labels" aria-hidden="true" id="labels"></div>
+<div id="entries"></div><span class="sr" role="status" id="count"></span>
+</section>
+<section id="detail" class="box side" aria-label="Rincian pilihan"></section>
+</div>
+<footer id="foot">Simulasi dengan data contoh. Perubahan hilang saat halaman dimuat ulang.</footer>
+</main>
+<dialog id="modal" aria-labelledby="title"><form id="form" novalidate></form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const paths={
+  arrow:'M5 12h14m-6-6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',chevron:'M9 6l6 6-6 6',
+  reset:'M3 11a9 9 0 1 1 2 7M3 5v6h6',plus:'M5 12h14M12 5v14',close:'m6 6 12 12M6 18 18 6',
+  find:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l6 6',
+  phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 5h4m-3 14h2',
+  laptop:'M4 16V5h16v11m-18 1h20l-2 3H4Z',
+  ticket:'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4Zm12 0v3m0 3v2m0 3v3',
+  info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 16v-5m0-3v.2',
+  ok:'M20 6 9 17l-5-5',receipt:'M5 3h14v18l-4-2-3 2-3-2-4 2ZM9 8h6M9 12h4',
+  box:'m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10M7 5l9 5',
+};
+const icon=name=>'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';
+const escapeText=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const money=v=>'Rp'+new Intl.NumberFormat('id-ID').format(v);
+const pair=(label,value)=>'<div class="part"><dt>'+label+'</dt><dd>'+escapeText(value)+'</dd></div>';
+const compact=matchMedia('(max-width:940px)');
+function illustration(type){
+  if(!['phone','laptop'].includes(type))return '<div style="color:var(--blue)">'+icon(type)+'</div>';
+  const laptop=type==='laptop';
+  return '<svg viewBox="0 0 108 88" aria-hidden="true"><rect x="8" y="8" width="93" height="72" rx="20" fill="#edf4ff"/>'+
+   (laptop?'<rect x="14" y="13" rx="6" width="80" height="57" fill="#203957"/><rect x="18" y="17" rx="3" width="72" height="48" fill="#87dbd1"/><path d="M18 55Q53 60 66 17H90V65H18" fill="#386ac4"/><path d="M34 65Q69 62 90 30V65" fill="#21477f"/><path d="M6 69H102L97 75H11Z" fill="#6c84a0"/>':
+   '<g transform="rotate(-9 54 44)"><rect x="31" y="2" width="46" height="84" rx="9" fill="#1b3759"/><rect x="34" y="5" width="40" height="78" rx="6" fill="#9ce3d5"/><path d="M34 50Q65 39 74 14V76Q74 83 68 83H40Q34 83 34 76" fill="#3369d4"/><path d="M34 69Q59 31 74 55V76Q74 83 68 83H40Q34 83 34 76" fill="#1a469b"/><rect x="47" y="7" width="14" height="4" rx="2" fill="#183256"/><path d="M47 79h14" stroke="white" stroke-width="2"/></g>')+'</svg>';
+}
+const cases=[
+ ['1042','Ayu Lestari','iPhone 12','phone','Ganti baterai','pay',180000,100000,'14.00','Tes pengisian dan daya tahan lulus. Unit siap diambil.'],
+ ['1045','Bima Putra','Asus VivoBook 14','laptop','Ganti SSD 512 GB','quote',650000,0,'14.30','Estimasi versi 2 menunggu keputusan pelanggan. Pemasangan belum dimulai.'],
+ ['1038','Nur Aini','Galaxy A54','phone','Perbaikan konektor','pickup',240000,240000,'15.00','Pembayaran sudah lengkap. Cocokkan unit dan kabel dengan tanda terima.'],
+ ['1048','Made Yasa','MacBook Air M1','laptop','Perbaikan papan utama','pay',850000,350000,'15.30','Pemeriksaan akhir lulus. Adaptor ikut diserahkan.'],
+ ['1049','Rini Utami','Redmi Note 12','phone','Ganti layar','quote',390000,0,'16.00','Estimasi versi 1 menunggu keputusan pelanggan.'],
+ ['1031','Andi Rahman','Lenovo ThinkPad T14','laptop','Servis kipas','pickup',175000,175000,'16.30','Pembayaran sudah lengkap. Cocokkan unit dengan tanda terima.'],
+ ['1050','Ayu Lestari','Galaxy S22','phone','Tidak mengisi daya','start',0,0,'13.20','Kabel dan adaptor sudah diperiksa di loket. Unit ditugaskan kepada Anda.'],
+ ['1043','Farid Akbar','Acer Swift 3','laptop','Ganti kipas','test',0,0,'13.45','Kipas baru sudah terpasang. Uji suhu dan putaran sebelum mengembalikan unit ke loket.'],
+ ['1044','Sari Dewi','iPhone 11','phone','Baterai cepat habis','diagnose',0,0,'14.00','Pelanggan melaporkan daya turun drastis setelah 15 menit.']
+];
+const issues=[
+ {id:'KAS-07',person:'Giliran kas #07',device:'Selisih QRIS',type:'receipt',task:'Tinjau selisih',state:'review',time:'13.10',desc:'Uang tunai sudah cocok. Penerimaan QRIS pada bukti kurang Rp5.000 dari jurnal.',parts:[['Jurnal QRIS','Rp150.000'],['Bukti QRIS','Rp145.000'],['Selisih tunai','Rp0']],amount:'−Rp5.000',label:'Selisih QRIS'},
+ {id:'PO-021',person:'Toko Mitra',device:'Pembelian kabel',type:'box',task:'Persetujuan pembelian',state:'approve',time:'12.35',desc:'Draf pembelian kabel USB-C. Periksa jumlah dan ongkos kirim sebelum mengunci pesanan.',parts:[['10 kabel × Rp6.000','Rp60.000'],['Ongkir','Rp10.000']],amount:'Rp70.000',label:'Total pesanan'},
+ {id:'KOR-012',person:'Raka Putra',device:'Retur adaptor',type:'receipt',task:'Persetujuan retur',state:'return',time:'11.55',desc:'Adaptor gagal mengisi daya. Barang akan masuk karantina. Cocokkan bukti dengan nota penjualan.',parts:[['Nota','POS-0034'],['Jumlah','1 unit'],['Metode','Tunai']],amount:'Rp95.000',label:'Nilai retur'}
+];
+const config={
+  kasir:['Kasir','Antrean loket','Tiket siap diambil dan estimasi','Nama, tiket, atau perangkat',['pay','quote','pickup']],
+  teknisi:['Teknisi','Tugas saya','Unit yang ditugaskan kepada Anda','Cari tiket atau perangkat',['start','diagnose','test']],
+  admin:['Pemilik','Tinjauan pemilik','Keputusan yang menunggu admin','Nomor, pemasok, masalah',['review','approve','return']]
+};
+const steps={
+  pay:['Bayar','Siap diambil','ready','Terima pembayaran'],
+  quote:['Estimasi','Persetujuan','wait','Catat keputusan'],
+  pickup:['Serahkan','Lunas','ready','Serahkan unit'],
+  start:['Baru','Antrean','','Mulai pemeriksaan'],
+  diagnose:['Cek','Diperiksa','','Catat diagnosis'],
+  test:['Uji','Uji akhir','wait','Catat hasil uji'],
+  review:['Kas','Selisih','flag','Catat tinjauan'],
+  approve:['PO','Draf PO','wait','Tinjau pembelian'],
+  return:['Retur','Retur','','Tinjau retur'],
+  done:['Tercatat','Tercatat','done','']
+};
+let role='kasir',filter='all',selected,items,active;
+const tag=t=>'<span class="tag '+steps[t.state][2]+'">'+steps[t.state][1]+'</span>';
+function init(){
+  items=cases.map(([n,person,device,type,task,state,total,paid,time,desc])=>({id:'SRV-'+n,person,device,type,task,state,total,paid,time,desc,role:['start','test','diagnose'].includes(state)?'teknisi':'kasir'}))
+   .concat(issues.map(i=>({...i,role:'admin'})));
+  switchRole('kasir');
+}
+function switchRole(key){
+  role=key;filter='all';selected=null;$('find').value='';$('msg').textContent='';
+  $('app').classList.remove('show');
+  const [label,title,blurb,placeholder]=config[role];
+  $('roles').innerHTML=Object.entries(config).map(([k,v])=>'<button data-role="'+k+'" aria-pressed="'+(role===k)+'">'+v[0]+'</button>').join('');
+  $('head').innerHTML='<div><h1>'+title+'</h1><p>'+(role==='kasir'?'<span class="live">Giliran terbuka</span>': '')+blurb+'</p></div>'+(role==='kasir'?'<button class="primary" id="intake">'+icon('plus')+'Terima servis</button>':'');
+  $('find').placeholder=placeholder;$('find').setAttribute('aria-label',placeholder);
+  $('labels').innerHTML=(role==='admin'?['Perlu keputusan','Jenis','Nilai']:role==='kasir'?['Pelanggan dan tiket','Tahap','Nominal']:['Perangkat dan tiket','Tahap','Target']).map(x=>'<span>'+x+'</span>').join('');
+  render();
+}
+const nominal=t=>t.role==='admin'?t.amount:t.role==='teknisi'?t.time:money(t.state==='pay'?t.total-t.paid:t.total);
+const valueLabel=t=>t.role==='admin'?t.label:t.role==='teknisi'?'WITA':t.state==='pay'?'Sisa':t.state==='quote'?'Estimasi':'Total';
+function render(){
+  const q=$('find').value.trim().toLowerCase();
+  const all=items.filter(t=>t.role===role&&[t.id,t.person,t.device,t.task,t.label].join(' ').toLowerCase().includes(q));
+  const rows=all.filter(t=>filter==='all'||t.state===filter);
+  const filters=['all',...config[role][4]];
+  $('filters').innerHTML=filters.map(f=>'<button data-filter="'+f+'" aria-pressed="'+(filter===f)+'">'+(f==='all'?'Semua':steps[f][0])+'<b>'+all.filter(t=>f==='all'||t.state===f).length+'</b></button>').join('');
+  if(!rows.some(t=>t.id===selected))selected=rows[0]?.id;
+  active=rows.find(t=>t.id===selected);
+  $('entries').innerHTML=rows.map(t=>'<button class="entry" data-id="'+t.id+'" aria-pressed="'+(t.id===selected)+'"><span class="who"><span class="thumb">'+icon(t.type)+'</span><span><strong>'+(role==='kasir'?t.person:t.device)+'</strong><small>'+t.id+' · '+(role==='kasir'?t.device:t.person)+'</small></span></span><span class="state"><span>'+tag(t)+'</span><small>'+(t.result||t.task)+'</small></span><span class="val"><strong>'+nominal(t)+'</strong><small>'+valueLabel(t)+'</small></span>'+icon('chevron')+'</button>').join('')||'<div class="blank"><h3>Tidak ada pekerjaan yang cocok</h3><button id="clear" class="secondary">Tampilkan semua</button></div>';
+  $('count').textContent=rows.length+' pekerjaan';
+  const t=active;
+  if(!t){$('detail').innerHTML='<div class="blank">Pilih pekerjaan untuk melihat rinciannya.</div>';$('app').classList.remove('show');return}
+  const parts=role==='kasir'?[['Pekerjaan',t.task],['Jadwal',t.time+' WITA'],[t.state==='quote'?'Estimasi biaya':'Total servis',money(t.total)],['Sudah dibayar',money(t.paid)]]:role==='teknisi'?[['Keluhan atau tugas',t.task],['Target',t.time+' WITA'],['Penanggung jawab','Anda']]:t.parts;
+  const sum=role==='admin'?[t.label,t.amount]:(role==='kasir'&&['pay','pickup'].includes(t.state)?['Sisa tagihan',money(t.total-t.paid)]:null);
+  const info=t.result||({pay:'Cek nomor tiket dan nama pelanggan sebelum menerima uang.',pickup:'Serah terima memerlukan bukti dan nama penerima.',quote:'Keputusan harus sesuai versi estimasi yang ditunjukkan.'}[t.state]||'Hanya simulasi. Tidak ada catatan toko yang berubah.');
+  $('detail').innerHTML='<button class="back" id="back">'+icon('back')+'Kembali ke daftar</button><div class="line"><span class="code">'+icon('ticket')+t.id+'</span>'+tag(t)+'</div><div class="product"><div><h2 tabindex="-1" id="activeTitle">'+t.device+'</h2><p>'+t.person+'</p></div>'+illustration(t.type)+'</div><p class="desc">'+escapeText(t.desc)+'</p><hr class="rule"><dl>'+parts.map(v=>pair(...v)).join('')+'</dl>'+(sum?'<div class="sum"><span>'+sum[0]+'</span><b>'+sum[1]+'</b></div>':'')+(t.state==='done'?'':'<button class="primary" id="action">'+steps[t.state][3]+icon('arrow')+'</button>')+'<div class="hint">'+icon(t.state==='done'?'ok':'info')+'<span>'+info+'</span></div>';
+}
+function choose(id){
+  selected=id;$('msg').textContent='';render();$('app').classList.add('show');
+  if(compact.matches)window.scrollTo(0,0);
+  $('activeTitle').focus({preventScroll:!compact.matches});
+}
+function goBack(){
+  $('app').classList.remove('show');
+  document.querySelector('.entry[aria-pressed=true]')?.focus();
+}
+function clearSearch(){filter='all';$('find').value='';$('app').classList.remove('show');render();$('find').focus()}
+function notify(msg){$('msg').innerHTML=icon('ok')+'<span>'+escapeText(msg)+'</span>'}
+const field=(label,id,inner)=>'<label for="'+id+'">'+label+'</label>'+inner;
+const check=label=>'<label class="check"><input id="agree" type="checkbox" required><span>'+label+'</span></label>';
+const notes=label=>field(label,'note','<textarea rows="2" id="note" required placeholder="Gunakan keterangan fiktif"></textarea>');
+const picker=(label,opts)=>field(label,'decision','<select id="decision" required><option value="">Pilih keputusan</option>'+opts.map(o=>'<option>'+o+'</option>').join('')+'</select>');
+function modal(title,body,submit){
+ $('form').innerHTML='<div class="line"><h2 id="title">'+title+'</h2><button type="button" data-cancel aria-label="Tutup">'+icon('close')+'</button></div>'+body+'<p id="err" role="alert"></p><div class="actions"><button class="secondary" data-cancel type="button">Batal</button><button type="submit" class="primary">'+submit+'</button></div>';
+ if(!$('modal').open)$('modal').showModal();
+ $('form').querySelector('input,textarea,select,button[type=submit]')?.focus();
+}
+let mode,person,complaint;
+function intake(){
+ mode='intake';
+ modal('Terima servis','<p class="quiet">Contoh langkah pertama · Pelanggan lama</p>'+field('Pilih pelanggan contoh','client','<select id="client"><option>Ayu Lestari</option><option>Bima Putra</option></select>')+'<div class="summary" id="history"></div>'+notes('Keluhan perangkat')+'<p class="quiet">Gunakan data fiktif. Langkah berikutnya memeriksa kondisi dan kelengkapan.</p>','Tinjau draf');
+ $('client').selectedIndex=person||0;
+ $('note').value=complaint||'Baterai cepat habis';
+ $('client').onchange=()=>{$('history').innerHTML='<b>'+['iPhone 12 · SN berakhir 3172','Asus VivoBook 14 · SN berakhir 9216'][$('client').selectedIndex]+'</b><p class="quiet">Riwayat perangkat pelanggan</p>'};
+ $('client').onchange();
+}
+function openTask(){
+ const t=active;
+ mode=t.state;
+ let content='<p>'+t.id+' · '+t.person+'</p><p class="quiet">'+t.device+'</p>';
+ let submit='Simpan simulasi';
+ if(mode==='pay'){
+   const balance=t.total-t.paid;
+   content+='<div class="summary"><div class="sum" style="border:0;margin:0;padding:0"><span>Sisa tagihan</span><b>'+money(balance)+'</b></div></div>'+
+   field('Uang tunai diserahkan (Rp)','cash','<input type="text" inputmode="numeric" id="cash" autocomplete="off" placeholder="0" aria-describedby="change err" required>')+
+   '<div class="quick"><button data-amount="'+balance+'" type="button">Uang pas</button><button type="button" data-amount="'+(Math.floor(balance/100000)+1)*100000+'">'+money((Math.floor(balance/100000)+1)*100000)+'</button></div><div id="change" class="sum" aria-live="polite"></div><div class="hint">Contoh pembayaran tunai penuh. DP dan nontunai di luar simulasi ini.</div>';
+   submit='Konfirmasi tunai';
+ }else if(mode==='start'){content+='<div class="summary">'+t.desc+'</div>'+check('Nomor tiket dan perangkat sudah cocok.');submit='Mulai pemeriksaan'}
+ else if(mode==='pickup')content+=field('Nama penerima contoh','receiver','<input id="receiver" required value="'+t.person+'">')+notes('Nomor bukti pengambilan')+check('Perangkat dan kelengkapan sudah cocok.');
+ else if(mode==='quote')content+='<div class="summary">'+t.desc+'<br><b>'+money(t.total)+'</b></div>'+picker('Keputusan pelanggan',['Disetujui','Minta revisi','Ditolak'])+notes('Kanal dan bukti keputusan');
+ else if(mode==='diagnose')content+=notes('Hasil pemeriksaan awal')+'<p class="quiet">Langkah selanjutnya menyusun estimasi biaya dan kebutuhan suku cadang.</p>';
+ else if(mode==='test')content+=picker('Hasil pemeriksaan akhir',['Lulus','Perlu perbaikan'])+notes('Hasil uji dan kelengkapan');
+ else content+='<dl class="summary">'+t.parts.map(v=>pair(...v)).join('')+'</dl>'+(mode==='review'?'':picker('Keputusan pemilik',['Setujui','Tolak']))+notes('Tindakan dan alasan pemilik')+check('Saya sudah mencocokkan bukti contoh.');
+ modal(steps[mode][3],content,submit);
+ if(mode==='pay')change();
+}
+function change(){
+ const v=parseMoney(),due=active.total-active.paid;
+ $('change').innerHTML='<span>'+(v<due?'Masih kurang':'Kembalian')+'</span><b>'+(Number.isSafeInteger(v)?money(Math.abs(v-due)):'—')+'</b>';
+}
+function parseMoney(){
+ const v=$('cash').value.trim();
+ return /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(v)?Number(v.replaceAll('.','')):NaN;
+}
+function error(el,txt){$('err').textContent=txt;el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby','err');el.focus()}
+$('form').oninput=e=>{e.target.removeAttribute('aria-invalid');$('err').textContent='';if(e.target.id==='cash')change()};
+$('form').onsubmit=e=>{
+ e.preventDefault();
+ const t=active;
+ for(const el of $('form').querySelectorAll('[required]')){
+   if(el.type==='checkbox'?!el.checked:!el.value.trim())return error(el,el.type==='checkbox'?'Centang setelah bukti diperiksa.':'Lengkapi '+el.labels[0].textContent.toLowerCase()+'.');
+ }
+ if(mode==='intake'){
+    person=$('client').selectedIndex;complaint=$('note').value.trim();mode='draft';
+    modal('Tinjau draf penerimaan','<p>'+escapeText($('client').value)+'</p><div class="summary">'+$('history').innerHTML+'</div><p style="overflow-wrap:anywhere">'+escapeText(complaint)+'</p><button type="button" class="secondary" id="edit" style="margin-top:12px">Ubah isian</button><div class="hint">Contoh berhenti di draf. Kondisi, foto, persetujuan dan tanda tangan tetap perlu diperiksa sebelum menerbitkan tiket.</div>','Selesai mencoba');return;
+ }
+ if(mode==='draft'){$('modal').close();notify('Simulasi draf selesai. Tidak ada tiket yang diterbitkan.');return}
+ let msg='',next='done';
+ if(mode==='pay'){
+   const v=parseMoney(),due=t.total-t.paid;
+   if(!Number.isSafeInteger(v)||v<due)return error($('cash'),'Untuk pelunasan tunai, masukkan minimal '+money(due)+'.');
+   msg='Lunas. Kembalian '+money(v-due)+'.';next='pickup';t.paid=t.total;t.desc='Pembayaran sudah lengkap. Cocokkan unit dan bukti sebelum menyerahkan perangkat.';
+ }else if(mode==='start'){next='diagnose';msg='Pemeriksaan dimulai.'}
+ else if(mode==='test'){msg=$('decision').value==='Lulus'?'Menunggu konfirmasi kasir.':'Perlu perbaikan ulang.'}
+ else if(mode==='diagnose'){msg='Diagnosis dicatat untuk estimasi.'}
+ else if(mode==='pickup'){msg='Unit diserahkan kepada '+$('receiver').value.trim()+'.'}
+ else if(mode==='review'){msg='Selisih ditinjau. Jurnal tetap.'}
+ else{msg='Keputusan dicatat. '+$('decision').value+'.'}
+ t.state=next;
+ t.result=next==='done'?'Langkah dicatat':'';
+ if(t.result)t.desc=msg;
+ $('modal').close();filter='all';selected=t.id;render();notify(t.id+' · '+msg);
+ $('activeTitle')?.focus({preventScroll:true});window.scrollTo(0,0);
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.dataset.role){switchRole(b.dataset.role);document.querySelector('[data-role="'+role+'"]').focus()}
+ else if(b.dataset.filter){filter=b.dataset.filter;$('msg').textContent='';render();document.querySelector('[data-filter="'+filter+'"]').focus()}
+ else if(b.dataset.id)choose(b.dataset.id);
+ else if(b.dataset.amount){$('cash').value=new Intl.NumberFormat('id-ID').format(Number(b.dataset.amount));$('cash').removeAttribute('aria-invalid');$('err').textContent='';change()}
+ else if(b.hasAttribute('data-cancel'))$('modal').close();
+ else if(b.id==='reset'){person=complaint=null;init();notify('Simulasi diulang dengan data awal.')}
+ else if(b.id==='back')goBack();
+ else if(b.id==='clear')clearSearch();
+ else if(b.id==='action')openTask();
+ else if(b.id==='intake'||b.id==='edit')intake();
+});
+$('find').oninput=()=>{$('msg').textContent='';selected=null;render()};
+document.addEventListener('keydown',e=>{
+ if($('modal').open||e.ctrlKey||e.metaKey)return;
+ if(e.key==='Escape'&&compact.matches&&$('app').classList.contains('show'))goBack();
+ else if(e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();clearSearch()}
+});
+compact.addEventListener('change',()=>$('app').classList.remove('show'));
+$('searchBox').insertAdjacentHTML('afterbegin',icon('find'));
+$('reset').insertAdjacentHTML('afterbegin',icon('reset'));
+$('foot').insertAdjacentHTML('afterbegin',icon('info'));
+init();
+</script>
+</body>
+</html>

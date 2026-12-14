@@ -50,6 +50,7 @@ async function processMessage(entry) {
     return;
   }
 
+  let attempted = false;
   const normalized = normalizePhone(phone);
   if (!normalized) {
     logger.warn('Invalid phone number', { clientMessageId, phone });
@@ -94,10 +95,11 @@ async function processMessage(entry) {
         msgContent = { document: buffer, mimetype: mimeType, fileName: 'file', caption: caption || undefined };
       }
 
+      attempted = true;
       const sent = await sock.sendMessage(jid, msgContent);
       const waMessageId = sent?.key?.id || null;
       logger.info('Media message sent', { clientMessageId, waMessageId, jid });
-      queue.updateStatus(clientMessageId, 'sent', { waMessageId });
+      queue.updateStatus(clientMessageId, waMessageId ? 'sent' : 'uncertain', { waMessageId });
 
     } else {
       // Text message
@@ -108,14 +110,16 @@ async function processMessage(entry) {
 
       await simulateTyping(sock, jid);
 
+      attempted = true;
       const sent = await sock.sendMessage(jid, { text: body });
       const waMessageId = sent?.key?.id || null;
       logger.info('Text message sent', { clientMessageId, waMessageId, jid });
-      queue.updateStatus(clientMessageId, 'sent', { waMessageId });
+      queue.updateStatus(clientMessageId, waMessageId ? 'sent' : 'uncertain', { waMessageId });
     }
   } catch (err) {
     logger.error('Failed to send message', { clientMessageId, jid, error: err.message });
-    queue.handleFailure(clientMessageId, err.message || 'send_error');
+    if (attempted) queue.updateStatus(clientMessageId,'uncertain',{failureReason:'missing_ack'});
+    else queue.handleFailure(clientMessageId, 'preflight_error');
   }
 }
 

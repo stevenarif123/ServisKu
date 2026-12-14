@@ -9,23 +9,8 @@ require_once BASE_PATH . '/includes/auth.php';
 require_once BASE_PATH . '/includes/helpers.php';
 require_once BASE_PATH . '/includes/wa-gateway-client.php';
 
+requireRole(['admin','kasir']);
 header('Content-Type: application/json; charset=utf-8');
-
-// ── Autentikasi: user harus login ─────────────────────────────────────────────
-if (!isLoggedIn()) {
-    http_response_code(401);
-    echo json_encode(['success' => false, 'error' => 'unauthorized']);
-    exit;
-}
-
-// ── Otorisasi: hanya admin, owner, atau kasir ─────────────────────────────────
-$user = currentUser();
-$allowedRoles = ['admin', 'owner', 'kasir'];
-if (!$user || !in_array($user['role'], $allowedRoles)) {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'error' => 'forbidden']);
-    exit;
-}
 
 // ── Route berdasarkan method ──────────────────────────────────────────────────
 $method = $_SERVER['REQUEST_METHOD'];
@@ -79,16 +64,22 @@ function handleGetLogs(): void {
     $whereClause = implode(' AND ', $conditions);
 
     // Count total
-    $countSql = "SELECT COUNT(*) as total FROM communication_logs cl WHERE {$whereClause}";
+    $source="(SELECT id,customer_id,service_id,channel,direction,type,message,status,user_id,created_at,
+            wa_message_id,chat_id,from_phone,media_path,failure_reason,received_at FROM communication_logs
+        UNION ALL SELECT -m.id,m.customer_id,q.service_id,'whatsapp',CASE WHEN m.direction='in' THEN 'incoming' ELSE 'outgoing' END,
+            COALESCE(q.trigger_event,'inbound'),m.body,COALESCE(q.status,'received'),m.actor_id,m.created_at,
+            COALESCE(m.provider_id,q.wa_message_id),m.phone,m.phone,q.media_path,q.failure_reason,m.created_at
+            FROM wa_inbox m LEFT JOIN wa_message_queue q ON q.id=m.queue_id)";
+    $countSql = "SELECT COUNT(*) as total FROM $source cl WHERE {$whereClause}";
     $countRow = db_one($countSql, $params);
     $total = $countRow ? (int)$countRow['total'] : 0;
 
     // Fetch logs with customer name join
     $sql = "SELECT cl.*, c.name AS customer_name, c.phone AS customer_phone
-            FROM communication_logs cl
+            FROM $source cl
             LEFT JOIN customers c ON c.id = cl.customer_id
             WHERE {$whereClause}
-            ORDER BY cl.created_at DESC
+            ORDER BY cl.created_at DESC, cl.id ASC
             LIMIT ? OFFSET ?";
 
     $queryParams = array_merge($params, [$limit, $offset]);
@@ -182,64 +173,6 @@ function handleResend(array $data): void {
         exit;
     }
 
-    // Generate client_message_id baru
-    $clientMessageId = generate_uuid();
-
-    // Kirim via WA Gateway
-    $result = wa_gateway_send_text($normalizedPhone, $message, $clientMessageId);
-
-    $user = currentUser();
-
-    if ($result === null) {
-        // Gateway unreachable - buat record baru dengan status failed
-        $newLogId = db_insert('communication_logs', [
-            'customer_id'    => $original['customer_id'],
-            'service_id'     => $original['service_id'],
-            'channel'        => 'whatsapp',
-            'direction'      => 'outgoing',
-            'type'           => $original['type'] ?? 'resend',
-            'message'        => $message,
-            'status'         => 'failed',
-            'failure_reason' => 'gateway_unreachable',
-            'user_id'        => $user['id'],
-        ]);
-
-        http_response_code(502);
-        echo json_encode([
-            'success' => false,
-            'error'   => 'gateway_unreachable',
-            'data'    => ['new_log_id' => $newLogId],
-        ]);
-        exit;
-    }
-
-    // Sukses - buat record baru dengan status queued
-    $newLogId = db_insert('communication_logs', [
-        'customer_id'    => $original['customer_id'],
-        'service_id'     => $original['service_id'],
-        'channel'        => 'whatsapp',
-        'direction'      => 'outgoing',
-        'type'           => $original['type'] ?? 'resend',
-        'message'        => $message,
-        'status'         => 'queued',
-        'wa_message_id'  => $result['waMessageId'] ?? null,
-        'user_id'        => $user['id'],
-    ]);
-
-    // Log ke audit
-    logAudit('wa_resend', 'communication_logs', $newLogId, null, [
-        'original_log_id' => $logId,
-        'phone'           => $normalizedPhone,
-        'message'         => mb_substr($message, 0, 100),
-    ]);
-
-    echo json_encode([
-        'success' => true,
-        'data'    => [
-            'new_log_id'      => $newLogId,
-            'clientMessageId' => $clientMessageId,
-            'status'          => 'queued',
-        ],
-    ]);
-    exit;
+    require_once BASE_PATH.'/includes/messaging.php';
+    Messaging::submit('legacy-retry-'.$logId,customerPhone($phone),$message,'manual_retry',$original['service_id']);
 }

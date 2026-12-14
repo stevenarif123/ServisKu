@@ -3,23 +3,30 @@
 // =============================================================================
 
 // ── Sidebar Toggle ────────────────────────────────────────────────────────────
+let menuTrigger;
 function toggleSidebar() {
-  const sidebar  = document.getElementById('sidebar');
-  const overlay  = document.getElementById('sidebar-overlay');
-  const isOpen   = sidebar.classList.contains('open');
-  if (isOpen) {
-    closeSidebar();
-  } else {
-    sidebar.classList.add('open');
-    if (overlay) { overlay.classList.remove('hidden'); }
-  }
+  const sidebar = document.getElementById('sidebar');
+  if (!sidebar) return;
+  if (!sidebar.inert) return closeSidebar();
+  menuTrigger = document.activeElement;
+  sidebar.inert = false;
+  document.querySelector('.sk-main').inert = true;
+  document.querySelector('.sk-shade').hidden = false;
+  document.body.classList.add('sk-menu-open');
+  document.getElementById('open-sidebar').setAttribute('aria-expanded','true');
+  document.getElementById('close-sidebar').focus();
 }
 
 function closeSidebar() {
   const sidebar = document.getElementById('sidebar');
-  const overlay = document.getElementById('sidebar-overlay');
-  sidebar.classList.remove('open');
-  if (overlay) { overlay.classList.add('hidden'); }
+  if (!sidebar || sidebar.inert) return;
+  document.querySelector('.sk-main').inert = false;
+  document.querySelector('.sk-shade').hidden = true;
+  document.body.classList.remove('sk-menu-open');
+  sidebar.inert = true;
+  const trigger = document.getElementById('open-sidebar');
+  trigger.setAttribute('aria-expanded','false');
+  (menuTrigger && menuTrigger!==document.body ? menuTrigger : trigger).focus();
 }
 
 // ── Dropdown ──────────────────────────────────────────────────────────────────
@@ -171,6 +178,7 @@ async function api(url, opts = {}) {
       };
     }
 
+    if (opts.transaction) json.confirmed = true;
     return json;
   } catch (err) {
     console.error('API Error:', err);
@@ -178,12 +186,72 @@ async function api(url, opts = {}) {
   }
 }
 
+// Pertahankan hanya ID permintaan di tab sampai server mengembalikan hasil JSON.
+const pendingTransactions = new Map();
+// Pratinjau saja. Jumlah final selalu mengikuti respons transaksi.
+function paymentPreview(target, method, due, tendered) {
+  const box = document.getElementById(target);
+  const rupiah = n => 'Rp ' + Number(n).toLocaleString('id-ID');
+  box.hidden = !tendered;
+  const excess = method && method !== 'tunai' && tendered > due;
+  box.classList.toggle('is-warning', Boolean(excess));
+  if (!method) box.textContent = 'Pilih metode pembayaran.';
+  else if (excess) box.textContent = 'Nominal nontunai melebihi sisa tagihan. Periksa kembali jumlah dan bukti.';
+  else if (tendered < due) box.textContent = 'Jika disimpan sebagai DP, sisa tagihan ' + rupiah(due - tendered) + '.';
+  else box.textContent = 'Penerimaan bersih ' + rupiah(due) + ' · ' + method.toUpperCase();
+}
+
+async function submitTransaction(scope, url, body, buttons, onSaved, proof = null) {
+  if (pendingTransactions.has(scope)) return;
+  const key = 'servisku:' + BASE_URL + ':' + scope;
+  const controls = [...buttons].filter(Boolean);
+  pendingTransactions.set(scope, true);
+  controls.forEach(btn => { btn.disabled = true; });
+  try {
+    let id = sessionStorage.getItem(key);
+    if (!id) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
+      sessionStorage.setItem(key, id);
+    }
+    let payload = {...body, request_id:id};
+    if (proof) {
+      const form = new FormData();
+      for (const [name,value] of Object.entries(payload)) form.append(name, String(value));
+      form.append('proof',proof);
+      payload = form;
+    }
+    const result = await api(url, {method:'POST', transaction:true, body:payload});
+    if (!result.confirmed) {
+      toast.error('Hasil belum diketahui. Periksa nota atau kirim ulang dengan data yang sama.');
+      return;
+    }
+    sessionStorage.removeItem(key);
+    if (!result.success) { toast.error(result.message); return; }
+    toast.success(result.message);
+    await onSaved(result.data);
+  } catch (error) {
+    toast.error('Periksa riwayat nota dan akses penyimpanan browser sebelum mencoba lagi.');
+  } finally {
+    pendingTransactions.delete(scope);
+    controls.forEach(btn => { btn.disabled = false; });
+  }
+}
+
 // ── Modal System ──────────────────────────────────────────────────────────────
 
+const modalOrigins = new WeakMap();
 function openModal(id) {
   const backdrop = document.getElementById(id);
   if (!backdrop) return;
 
+  if (!backdrop.classList.contains('open')) modalOrigins.set(backdrop, document.activeElement);
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  const heading = backdrop.querySelector('h2,h3,h4');
+  if (heading) {
+    if (!heading.id) heading.id = id + '-heading';
+    backdrop.setAttribute('aria-labelledby', heading.id);
+  }
   backdrop.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
   backdrop.classList.add('open', 'opacity-100', 'pointer-events-auto');
 
@@ -194,11 +262,12 @@ function openModal(id) {
   }
 
   document.body.style.overflow = 'hidden';
-  // Fokus ke input pertama dalam modal
-  setTimeout(() => {
-    const firstInput = backdrop.querySelector('input:not([type=hidden]), select, textarea');
-    if (firstInput) firstInput.focus();
-  }, 300);
+  requestAnimationFrame(() => {
+    if (!backdrop.classList.contains('open')) return;
+    const fields = backdrop.querySelectorAll('input:not([type=hidden]), select, textarea');
+    const first = Array.from(fields).find(el => !el.disabled && el.getClientRects().length);
+    (first || backdrop.querySelector('button'))?.focus();
+  });
 }
 
 function closeModal(id) {
@@ -214,7 +283,10 @@ function closeModal(id) {
     dialog.classList.add('scale-95');
   }
 
-  document.body.style.overflow = '';
+  if (!document.querySelector('.modal-backdrop.open')) document.body.style.overflow = '';
+  const origin = modalOrigins.get(backdrop);
+  if (origin?.isConnected) origin.focus({preventScroll:true});
+  modalOrigins.delete(backdrop);
 }
 
 // Tutup modal saat klik backdrop
@@ -422,8 +494,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initRupiahInputs();
   initFlashMessages();
 
-  // Responsive: tutup sidebar saat resize ke desktop
-  window.addEventListener('resize', () => {
-    if (window.innerWidth > 768) closeSidebar();
+  closeSidebar();
+  window.matchMedia('(min-width: 768px)').addEventListener('change', closeSidebar);
+  document.addEventListener('keydown',e=>{
+    if (e.key==='Escape') closeSidebar();
   });
 });

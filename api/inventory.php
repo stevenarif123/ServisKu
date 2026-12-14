@@ -8,10 +8,15 @@ require_once BASE_PATH . '/includes/db.php';
 require_once BASE_PATH . '/includes/auth.php';
 require_once BASE_PATH . '/includes/helpers.php';
 require_once BASE_PATH . '/includes/pricing.php';
+require_once BASE_PATH . '/includes/stock-availability.php';
+require_once BASE_PATH . '/includes/stock-units.php';
 
 requireAuth();
 
 $method = $_SERVER['REQUEST_METHOD'];
+if (in_array($_SERVER['REQUEST_METHOD'] ?? '', ['POST', 'PUT', 'DELETE', 'PATCH'], true)) {
+    StockAvailability::guardEdits(db());
+}
 $action = $_GET['action'] ?? '';
 
 // ── GET ───────────────────────────────────────────────────────────────────────
@@ -26,10 +31,11 @@ if ($method === 'GET') {
         $q     = trim($_GET['q'] ?? '');
         $limit = (int) ($_GET['limit'] ?? 15);
         if (empty($q)) { jsonSuccess([]); }
+        StockAvailability::view(db());
         $rows = db_query(
-            "SELECT id, name, category, stock, sell_price, unit, sku, has_serial
-             FROM inventory
-             WHERE (name LIKE ? OR sku LIKE ? OR category LIKE ?) AND is_active = 1 AND stock > 0
+            "SELECT i.id, name, category, f.available AS stock, sell_price, unit, sku, has_serial
+             FROM inventory i JOIN servisku_free_stock f ON f.id=i.id
+             WHERE (name LIKE ? OR sku LIKE ? OR category LIKE ?) AND is_active = 1 AND f.available > 0
              ORDER BY name ASC LIMIT ?",
             ["%{$q}%", "%{$q}%", "%{$q}%", $limit]
         );
@@ -44,10 +50,31 @@ if ($method === 'GET') {
         jsonSuccess($rows);
     }
 
+    if ($action === 'serial_history') {
+        $id = (int)($_GET['id'] ?? 0);
+        $serialId = (int)($_GET['serial_id'] ?? 0);
+        if (!db_one('SELECT 1 FROM serial_numbers WHERE inventory_id=? AND id=?', [$id,$serialId])) {
+            jsonError('Nomor seri tidak ditemukan.', 404);
+        }
+        if (!db_one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_events'")) jsonSuccess([]);
+        jsonSuccess(db_query("SELECT e.kind, e.created_at, e.reference_type, e.reference_id,
+            COALESCE(s.service_number, r.sale_number, p.po_number,
+                CASE WHEN e.reference_type='correction' THEN 'Koreksi #' || e.reference_id END) AS document_number
+            FROM stock_events e
+            LEFT JOIN services s ON e.reference_type='service' AND s.id=e.reference_id
+            LEFT JOIN sales_transactions r ON e.reference_type='sale' AND r.id=e.reference_id
+            LEFT JOIN stock_transactions t ON e.reference_type='stock' AND t.id=e.reference_id
+            LEFT JOIN purchase_orders p ON t.reference_type='purchase_order' AND p.id=t.reference_id
+            WHERE e.inventory_id=? AND e.serial_id=? ORDER BY e.id DESC", [$id,$serialId]));
+    }
+
     if ($action === 'detail') {
         $id  = (int) ($_GET['id'] ?? 0);
         $row = db_one("SELECT * FROM inventory WHERE id = ?", [$id]);
         if (!$row) jsonError('Item tidak ditemukan', 404);
+
+        StockAvailability::view(db());
+        $row['balance'] = db_one('SELECT * FROM servisku_free_stock WHERE id=?', [$id]);
 
         // Riwayat transaksi stok
         $row['transactions'] = db_query(
@@ -59,7 +86,8 @@ if ($method === 'GET') {
 
         // Serial numbers
         $row['serial_numbers'] = db_query(
-            "SELECT * FROM serial_numbers WHERE inventory_id = ? ORDER BY status ASC, created_at DESC LIMIT 50",
+            "SELECT id, serial_number, status
+             FROM serial_numbers WHERE inventory_id = ? ORDER BY status ASC, id DESC",
             [$id]
         );
 
@@ -122,48 +150,30 @@ if ($method === 'POST') {
     if ($action === 'stock_in' || $action === 'stock_out' || $action === 'stock_adjust') {
         $inventoryId = (int) ($_GET['id'] ?? 0);
         $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-        $qty  = (int) ($data['quantity'] ?? 0);
+        $qty = filter_var($data['quantity'] ?? null, FILTER_VALIDATE_INT);
         $note = trim($data['notes'] ?? '');
         $user = currentUser();
 
         if (!$inventoryId) jsonError('ID inventory wajib diisi');
-        if ($qty <= 0)     jsonError('Jumlah harus lebih dari 0');
+        if ($qty === false || $qty < 0 || ($qty === 0 && $action !== 'stock_adjust')) jsonError('Jumlah harus lebih dari 0');
 
-        $item = db_one("SELECT * FROM inventory WHERE id = ?", [$inventoryId]);
-        if (!$item) jsonError('Item tidak ditemukan', 404);
-
-        $oldStock = (int) $item['stock'];
-        $newStock = match ($action) {
-            'stock_in'     => $oldStock + $qty,
-            'stock_out'    => $oldStock - $qty,
-            'stock_adjust' => $qty, // qty = stok akhir
-            default        => $oldStock,
-        };
-
-        if ($newStock < 0) jsonError("Stok tidak cukup. Stok saat ini: {$oldStock}");
-
-        // Gunakan atomic update untuk mencegah race condition
         $pdo = db();
         $pdo->beginTransaction();
         try {
-            if ($action === 'stock_out') {
-                // Atomic check-and-decrement
-                $affected = db_exec(
-                    "UPDATE inventory SET stock = stock - ?, updated_at = datetime('now','localtime') WHERE id = ? AND stock >= ?",
-                    [$qty, $inventoryId, $qty]
-                );
-                if ($affected === 0) {
-                    throw new RuntimeException("Stok tidak cukup. Stok saat ini mungkin sudah berubah.");
-                }
-            } elseif ($action === 'stock_in') {
-                db_exec(
-                    "UPDATE inventory SET stock = stock + ?, updated_at = datetime('now','localtime') WHERE id = ?",
-                    [$qty, $inventoryId]
-                );
-            } else {
-                // stock_adjust: set langsung
-                db_update('inventory', ['stock' => $newStock], 'id = ?', [$inventoryId]);
-            }
+            db_exec('UPDATE inventory SET stock=stock WHERE id=?', [$inventoryId]);
+            $item = db_one('SELECT * FROM inventory WHERE id=? AND is_active=1', [$inventoryId]);
+            if (!$item) throw new DomainException('Item tidak ditemukan.');
+            $oldStock = (int)$item['stock'];
+            $newStock = match ($action) {
+                'stock_in' => $oldStock + $qty,
+                'stock_out' => $oldStock - $qty,
+                'stock_adjust' => $qty,
+            };
+            $delta = $newStock - $oldStock;
+            if (!$delta) throw new DomainException('Stok tidak berubah.');
+            $balance = db_one('SELECT available FROM servisku_free_stock WHERE id=?', [$inventoryId]);
+            if ($delta < 0 && $balance['available'] < -$delta) throw new DomainException('Stok bebas tidak cukup.');
+            db_update('inventory', ['stock'=>$newStock], 'id=?', [$inventoryId]);
 
             $transType = match($action) {
                 'stock_in'     => 'masuk',
@@ -172,39 +182,24 @@ if ($method === 'POST') {
                 default        => 'masuk',
             };
 
-            db_insert('stock_transactions', [
+            $movement = db_insert('stock_transactions', [
                 'inventory_id'      => $inventoryId,
                 'type'              => $transType,
-                'quantity'          => $qty,
+                'quantity'          => abs($delta),
                 'stock_before'      => $oldStock,
                 'stock_after'       => $newStock,
-                'reference_type'    => $data['reference_type'] ?? 'manual',
-                'reference_id'      => $data['reference_id'] ?? null,
+                'reference_type'    => 'manual',
+                'reference_id'      => null,
                 'unit_price'        => $data['unit_price'] ?? $item['buy_price'],
                 'notes'             => $note,
                 'user_id'           => $user['id'],
             ]);
 
-            // Handle serial numbers jika ada
-            if (!empty($data['serial_numbers']) && $item['has_serial']) {
-                $sns = is_array($data['serial_numbers']) ? $data['serial_numbers'] : explode("\n", $data['serial_numbers']);
-                foreach ($sns as $sn) {
-                    $sn = trim($sn);
-                    if (empty($sn)) continue;
-                    if ($action === 'stock_in') {
-                        db_insert('serial_numbers', [
-                            'inventory_id' => $inventoryId,
-                            'serial_number' => $sn,
-                            'status'       => 'tersedia',
-                        ]);
-                    }
-                }
-            }
-
+            StockUnits::adjust($item, $delta, $data['serial_numbers'] ?? [], $movement);
             $pdo->commit();
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            jsonError(APP_DEBUG ? $e->getMessage() : "Gagal update stok");
+            jsonError($e instanceof DomainException || APP_DEBUG ? $e->getMessage() : 'Gagal update stok');
         }
 
         logAudit('stock_' . $action, 'inventory', $inventoryId, ['stock' => $oldStock], ['stock' => $newStock]);
@@ -223,34 +218,46 @@ if ($method === 'POST') {
     $submittedSellPrice = normalizeInventoryPricingNumber($data['sell_price'] ?? 0);
     $sellPrice = $submittedSellPrice > 0 ? $submittedSellPrice : (float) $priceSuggestion['harga_jual_saran'];
 
-    $id = db_insert('inventory', [
-        'name'       => $name,
-        'category'   => trim($data['category'] ?? ''),
-        'sku'        => $sku,
-        'unit'       => $data['unit'] ?? 'pcs',
-        'stock'      => (int) ($data['stock'] ?? 0),
-        'min_stock'  => (int) ($data['min_stock'] ?? 0),
-        'buy_price'  => $buyPrice,
-        'sell_price' => $sellPrice,
-        'location'   => trim($data['location'] ?? ''),
-        'has_serial' => !empty($data['has_serial']) ? 1 : 0,
-        'notes'      => trim($data['notes'] ?? ''),
-    ]);
-
-    // Log transaksi awal jika ada stok
-    if ((int)($data['stock'] ?? 0) > 0) {
-        $user = currentUser();
-        db_insert('stock_transactions', [
-            'inventory_id'   => $id,
-            'type'           => 'masuk',
-            'quantity'       => (int)$data['stock'],
-            'stock_before'   => 0,
-            'stock_after'    => (int)$data['stock'],
-            'reference_type' => 'initial',
-            'unit_price'     => $buyPrice,
-            'notes'          => 'Stok awal',
-            'user_id'        => $user['id'],
+    $initial = filter_var($data['stock'] ?? 0, FILTER_VALIDATE_INT);
+    if ($initial === false || $initial < 0) jsonError('Stok awal tidak valid.');
+    db()->beginTransaction();
+    try {
+        $id = db_insert('inventory', [
+            'name'       => $name,
+            'category'   => trim($data['category'] ?? ''),
+            'sku'        => $sku,
+            'unit'       => $data['unit'] ?? 'pcs',
+            'stock'      => $initial,
+            'min_stock'  => (int) ($data['min_stock'] ?? 0),
+            'buy_price'  => $buyPrice,
+            'sell_price' => $sellPrice,
+            'location'   => trim($data['location'] ?? ''),
+            'has_serial' => !empty($data['has_serial']) ? 1 : 0,
+            'notes'      => trim($data['notes'] ?? ''),
         ]);
+
+        // Log transaksi awal jika ada stok
+        $movement = 0;
+        if ($initial > 0) {
+            $user = currentUser();
+            $movement = db_insert('stock_transactions', [
+                'inventory_id'   => $id,
+                'type'           => 'masuk',
+                'quantity'       => (int)$data['stock'],
+                'stock_before'   => 0,
+                'stock_after'    => (int)$data['stock'],
+                'reference_type' => 'initial',
+                'unit_price'     => $buyPrice,
+                'notes'          => 'Stok awal',
+                'user_id'        => $user['id'],
+            ]);
+        }
+        StockUnits::adjust(['id'=>$id, 'has_serial'=>!empty($data['has_serial'])],
+            $initial, $data['serial_numbers'] ?? [], $movement);
+        db()->commit();
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) db()->rollBack();
+        jsonError($e instanceof DomainException || APP_DEBUG ? $e->getMessage() : 'Item gagal disimpan.');
     }
 
     logAudit('create', 'inventory', $id, null, ['name' => $name]);
@@ -261,7 +268,7 @@ if ($method === 'POST') {
 if ($method === 'PUT') {
     requireRole(['admin', 'kasir']);
     $id   = (int) ($_GET['id'] ?? 0);
-    $data = json_decode(file_get_contents('php://input'), true) ?? [];
+    $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
     $old  = db_one("SELECT * FROM inventory WHERE id = ?", [$id]);
     if (!$old) jsonError('Item tidak ditemukan', 404);
 
@@ -273,7 +280,10 @@ if ($method === 'PUT') {
     }
 
     $oldStock = (int)($old['stock'] ?? 0);
-    $newStock = isset($data['stock']) ? (int)$data['stock'] : $oldStock;
+    $newStock = filter_var($data['stock'] ?? $oldStock, FILTER_VALIDATE_INT);
+    if ($newStock === false) jsonError('Stok tidak valid.');
+    $tracked = filter_var($data['has_serial'] ?? $old['has_serial'], FILTER_VALIDATE_INT);
+    if (!in_array($tracked, [0, 1], true)) jsonError('Pilihan pelacakan tidak valid.');
     $pricePayload = $data;
     if (!array_key_exists('buy_price', $pricePayload)) {
         $pricePayload['buy_price'] = $old['buy_price'];
@@ -285,34 +295,50 @@ if ($method === 'PUT') {
         : (float) $old['sell_price'];
     $sellPrice = $submittedSellPrice > 0 ? $submittedSellPrice : (float) $priceSuggestion['harga_jual_saran'];
 
-    db_update('inventory', [
-        'name'       => $name,
-        'category'   => trim($data['category'] ?? $old['category']),
-        'sku'        => trim($data['sku'] ?? $old['sku']),
-        'unit'       => $data['unit'] ?? $old['unit'],
-        'stock'      => $newStock,
-        'min_stock'  => (int) ($data['min_stock'] ?? $old['min_stock']),
-        'buy_price'  => $buyPrice,
-        'sell_price' => $sellPrice,
-        'location'   => trim($data['location'] ?? $old['location']),
-        'has_serial' => isset($data['has_serial']) ? (int)$data['has_serial'] : $old['has_serial'],
-        'notes'      => trim($data['notes'] ?? $old['notes']),
-    ], 'id = ?', [$id]);
+    db()->beginTransaction();
+    try {
+        StockUnits::requireSchema();
+        $locked = db_exec('UPDATE inventory SET stock=stock WHERE id=? AND stock=? AND has_serial=?',
+            [$id,$oldStock,$old['has_serial']]);
+        if (!$locked) throw new DomainException('Stok berubah. Muat ulang item.');
+        if ($tracked !== (int)$old['has_serial'] && ($oldStock || $newStock ||
+            db_one('SELECT 1 FROM serial_numbers WHERE inventory_id=?', [$id]))) {
+            throw new DomainException('Pelacakan hanya bisa diubah pada stok kosong tanpa riwayat nomor seri.');
+        }
+        if ($tracked && $oldStock !== $newStock) throw new DomainException('Gunakan menu stok masuk atau keluar untuk item berserial.');
+        db_update('inventory', [
+            'name'       => $name,
+            'category'   => trim($data['category'] ?? $old['category']),
+            'sku'        => trim($data['sku'] ?? $old['sku']),
+            'unit'       => $data['unit'] ?? $old['unit'],
+            'stock'      => $newStock,
+            'min_stock'  => (int) ($data['min_stock'] ?? $old['min_stock']),
+            'buy_price'  => $buyPrice,
+            'sell_price' => $sellPrice,
+            'location'   => trim($data['location'] ?? $old['location']),
+            'has_serial' => $tracked,
+            'notes'      => trim($data['notes'] ?? $old['notes']),
+        ], 'id = ?', [$id]);
 
-    if ($newStock !== $oldStock) {
-        $user = currentUser();
-        db_insert('stock_transactions', [
-            'inventory_id'   => $id,
-            'type'           => 'adjustment',
-            'quantity'       => abs($newStock - $oldStock),
-            'stock_before'   => $oldStock,
-            'stock_after'    => $newStock,
-            'reference_type' => 'manual_edit',
-            'reference_id'   => null,
-            'unit_price'     => $buyPrice,
-            'notes'          => 'Penyesuaian stok dari form edit item',
-            'user_id'        => $user['id'],
-        ]);
+        if ($newStock !== $oldStock) {
+            $user = currentUser();
+            db_insert('stock_transactions', [
+                'inventory_id'   => $id,
+                'type'           => 'adjustment',
+                'quantity'       => abs($newStock - $oldStock),
+                'stock_before'   => $oldStock,
+                'stock_after'    => $newStock,
+                'reference_type' => 'manual_edit',
+                'reference_id'   => null,
+                'unit_price'     => $buyPrice,
+                'notes'          => 'Penyesuaian stok dari form edit item',
+                'user_id'        => $user['id'],
+            ]);
+        }
+        db()->commit();
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) db()->rollBack();
+        jsonError($e instanceof DomainException || APP_DEBUG ? $e->getMessage() : 'Periksa saldo stok dan reservasi.');
     }
 
     logAudit('update', 'inventory', $id, $old, ['name' => $name, 'stock' => $newStock]);

@@ -38,6 +38,32 @@ describe('MessageQueue', () => {
     queue = new MessageQueue({ maxSize: 5, rateLimitMs: 100 });
   });
 
+test('two workers, restart, pending recovery, lost ACK and duplicate key conflict',()=>{
+  const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'servisku-queue-'));
+  const file=path.join(dir,'test.sqlite');
+  const a=new MessageQueue({file}),b=new MessageQueue({file});
+  let c;
+  try{
+    const message=createMessageData({clientMessageId:'one'});
+    a.enqueue(message);expect(b.enqueue(message).duplicate).toBe(true);
+    expect(b.enqueue({...message,body:'changed'}).conflict).toBe(true);
+    expect(a.claim().clientMessageId).toBe('one');expect(b.claim()).toBeNull();
+    a.enqueue({...message,clientMessageId:'two'});
+    a.db.exec("UPDATE outbox SET due=0 WHERE status='sending'");
+    a.close();c=new MessageQueue({file});
+    expect(c.getStatus('one').status).toBe('uncertain');
+    expect(c.claim().clientMessageId).toBe('two');expect(b.claim()).toBeNull();
+    c.updateStatus('two','sent',{waMessageId:'p'});
+    expect(b.acknowledge('p',3)).toBe(true);
+    expect(c.getStatus('two').status).toBe('delivered');
+    expect(c.handleFailure('two','late')).toBe(false);
+    expect(c.claim()).toBeNull();
+  }finally{
+    if(a.db.isOpen)a.close();b.close();c?.close();
+    fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});
+  }
+});
   afterEach(() => {
     queue.stop();
     Math.random = originalRandom;

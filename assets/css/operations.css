@@ -1,0 +1,33 @@
+.ops {max-width:68rem;margin:1rem auto;padding:clamp(.8rem,3vw,1.6rem);background:var(--ops-bg,#fff);color:#1a3037;border:1px solid #cbd9dc;border-radius:1rem;overflow-wrap:anywhere}
+.ops h2,.ops h3 {font-size:1.125rem;font-weight:750;margin:.4rem 0}
+.ops form,.ops .row {display:flex;align-items:end;gap:.8rem;flex-wrap:wrap;margin:.9rem 0}
+.ops label {display:grid;flex:1 1 10rem;gap:.35rem;min-width:0;font-size:.875rem;font-weight:600}
+.ops :is(input:not([type=checkbox]),select,textarea) {max-width:100%;width:100%;min-width:0;border-radius:.55rem;padding:.6rem;border:1px solid #82999e;background:#fff;color:#132c34}
+.ops button,.ops .primary {padding:.7rem 1rem;border-radius:.65rem;color:white;background:#075d61;font-weight:bold}
+.ops button:disabled {opacity:.55}
+.ops a:not(.primary) {color:#075d61;text-decoration:underline}
+.ops article {padding:.7rem 0;border-top:1px solid #cedcde}
+.ops .scroll {overflow:auto}
+.ops table {width:100%;font-variant-numeric:tabular-nums}
+.ops th,.ops td {text-align:left;padding:.6rem;border-bottom:1px solid #cee0e2}
+.ops :focus-visible {outline:3px solid #0c62db;outline-offset:2px}
+.ops small {display:block;color:#425d65}
+
+.shift-panel {container-type:inline-size;width:min(68rem,calc(100% - 2rem));font-size:.925rem}
+.shift-panel article {margin-top:1rem}
+.shift-panel small {margin-bottom:.5rem}
+.shift-panel .scroll {margin:1rem 0}
+.shift-methods :is(td,th):not(:first-child) {text-align:right}
+.shift-methods td {white-space:nowrap}
+.shift-methods thead {background:#f1f5f8;color:#425d65;font-size:.825rem}
+.shift-methods .shift-difference {color:#a03717;font-weight:700}
+@container (max-width: 52rem) {
+    .shift-methods thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    .shift-methods, .shift-methods tbody, .shift-methods tr {display:block}
+    .shift-methods tr + tr {margin-top:.75rem}
+    .shift-methods th[scope=row] {display:block;background:#edf3f8;color:#304e6c}
+    .shift-methods td {display:flex;justify-content:space-between;gap:.5rem;padding:.5rem .6rem}
+    .shift-methods td::before {content:attr(data-label);white-space:normal;text-align:left;color:#425d65;font-weight:500}
+    .shift-panel form {align-items:stretch;flex-direction:column}
+    .shift-panel label {flex:auto}
+}

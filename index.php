@@ -10,38 +10,43 @@ require_once BASE_PATH . '/includes/helpers.php';
 
 requireAuth();
 
-$pageTitle  = 'Dashboard';
+$view = $_GET['view'] ?? '';
+$deskMode = isAdmin() && $view!=='counter' ? 'review' : (isKasir() ? 'counter' : 'mine');
+$pageTitle = match ($deskMode) {
+    'review'=>'Tinjauan pemilik', 'counter'=>'Antrean loket', default=>'Tugas saya'
+};
 $activePage = 'dashboard';
 
+if ($view!=='stats' || !isKasir()) {
+    require_once BASE_PATH.'/includes/work-queue.php';
+    include BASE_PATH.'/templates/header.php';
+    include BASE_PATH.'/templates/sidebar.php';
+    include BASE_PATH.'/templates/work-queue.php';
+    $extraScripts = ['/assets/js/chart.umd.min.js'];
+    include BASE_PATH.'/templates/footer.php';
+    exit;
+}
+$pageTitle = 'Ringkasan toko';
 // ── Statistik ─────────────────────────────────────────────────────────────────
 $today      = date('Y-m-d');
 $thisMonth  = date('Y-m');
 
 // Servis aktif (belum diambil / dibatalkan)
-$activeServices = db_one("SELECT COUNT(*) as total FROM services WHERE status NOT IN ('diambil','batal')")['total'] ?? 0;
+$activeServices = db_one("SELECT COUNT(*) as total FROM services WHERE deleted_at IS NULL AND status NOT IN ('diambil','batal')")['total'] ?? 0;
 
 // Selesai hari ini
 $doneToday = db_one(
-    "SELECT COUNT(*) as total FROM services WHERE status IN ('selesai','siap_diambil','diambil')
+    "SELECT COUNT(*) as total FROM services WHERE deleted_at IS NULL AND status IN ('selesai','siap_diambil','diambil')
      AND date(updated_at) = ?", [$today]
 )['total'] ?? 0;
 
 // Menunggu part
-$waitingPart = db_one("SELECT COUNT(*) as total FROM services WHERE status = 'menunggu_part'")['total'] ?? 0;
+$waitingPart = db_one("SELECT COUNT(*) as total FROM services WHERE deleted_at IS NULL AND status = 'menunggu_part'")['total'] ?? 0;
 
-// Pendapatan hari ini (lunas)
-$todayRevenue = db_one(
-    "SELECT COALESCE(SUM(total_bill), 0) as total FROM services
-     WHERE payment_status = 'lunas' AND date(paid_at) = ?", [$today]
-)['total'] ?? 0;
+require_once BASE_PATH . '/includes/reports.php';
+$report = new ShopReport($thisMonth, 1, null, null, false);
+$monthRevenue = $report->summary['revenue'];
 
-// Pendapatan bulan ini
-$monthRevenue = db_one(
-    "SELECT COALESCE(SUM(total_bill), 0) as total FROM services
-     WHERE payment_status = 'lunas' AND strftime('%Y-%m', paid_at) = ?", [$thisMonth]
-)['total'] ?? 0;
-
-// Total pelanggan
 $totalCustomers = db_one("SELECT COUNT(*) as total FROM customers")['total'] ?? 0;
 
 // Low stock
@@ -51,22 +56,15 @@ $lowStockItems = db_query(
 
 // Barang belum diambil >90 hari
 $abandonedDays   = (int) get_setting('abandoned_days', '90');
-$abandonedItems  = db_query(
-    "SELECT s.service_number, s.device_brand, s.device_model, c.name, c.phone, s.created_at
-     FROM services s
-     JOIN customers c ON c.id = s.customer_id
-     WHERE s.status NOT IN ('diambil','batal')
-       AND julianday('now','localtime') - julianday(s.created_at) >= ?
-     ORDER BY s.created_at ASC",
-    [$abandonedDays]
-);
+require_once BASE_PATH.'/includes/service-workflow.php';
+$abandonedItems=ServiceWorkflow::waiting($abandonedDays);
 
 // Servis terbaru
 $recentServices = db_query(
     "SELECT s.*, c.name AS customer_name, c.phone AS customer_phone
      FROM services s
      JOIN customers c ON c.id = s.customer_id
-     ORDER BY s.created_at DESC LIMIT 10"
+     WHERE s.deleted_at IS NULL ORDER BY s.created_at DESC LIMIT 10"
 );
 
 // Grafik tren servis 7 hari terakhir
@@ -75,7 +73,7 @@ $chartData   = [];
 for ($i = 6; $i >= 0; $i--) {
     $d = date('Y-m-d', strtotime("-{$i} days"));
     $chartLabels[] = date('d M', strtotime($d));
-    $count = db_one("SELECT COUNT(*) as c FROM services WHERE date(created_at) = ?", [$d])['c'] ?? 0;
+    $count = db_one("SELECT COUNT(*) as c FROM services WHERE deleted_at IS NULL AND date(created_at) = ?", [$d])['c'] ?? 0;
     $chartData[] = (int) $count;
 }
 
@@ -83,14 +81,15 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="p-4 md:p-8 space-y-8 w-full max-w-full overflow-x-hidden">
+<div class="sk-section p-4 md:p-8 space-y-8 w-full max-w-full overflow-x-hidden">
 
     <!-- Header / Greeting -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-on-surface">Dashboard</h1>
+            <h1 class="text-2xl font-bold tracking-tight text-on-surface">Ringkasan toko</h1>
             <p class="text-sm text-on-surface-variant mt-1">Selamat datang, <?= htmlspecialchars(currentUser()['full_name'] ?? '') ?>! Hari ini <?= formatDate(date('Y-m-d H:i:s'), true) ?></p>
         </div>
+        <?php if (isKasir()): ?>
         <div class="flex gap-3">
             <a href="<?= BASE_URL ?>/input-servis.php" class="px-4 py-2 bg-primary text-on-primary rounded-lg font-semibold text-sm hover:opacity-90 transition-opacity shadow-sm flex items-center gap-2">
                 <span class="material-symbols-outlined text-sm">add</span> Terima Servis
@@ -99,6 +98,11 @@ include BASE_PATH . '/templates/sidebar.php';
                 <span class="material-symbols-outlined text-sm">payments</span> Kasir
             </a>
         </div>
+        <?php else: ?>
+        <a href="<?= BASE_URL ?>/workshop.php" class="px-4 py-2 bg-primary text-on-primary rounded-lg font-semibold text-sm flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">view_kanban</span> Buka Workshop
+        </a>
+        <?php endif; ?>
     </div>
 
     <!-- Alert Banners -->
@@ -107,7 +111,7 @@ include BASE_PATH . '/templates/sidebar.php';
         <span class="material-symbols-outlined mt-0.5 text-warning-dark">warning</span>
         <div class="text-sm text-warning-dark">
             <strong><?= count($lowStockItems) ?> spare part</strong> stok menipis!
-            <a href="<?= BASE_URL ?>/inventory.php?filter=low_stock" class="ml-2 font-semibold hover:underline text-on-surface">Lihat inventory &rarr;</a>
+            <a href="<?= BASE_URL ?>/inventory.php?filter=low_stock" class="ml-2 font-semibold hover:underline text-on-surface">Lihat persediaan &rarr;</a>
         </div>
     </div>
     <?php endif; ?>
@@ -120,10 +124,10 @@ include BASE_PATH . '/templates/sidebar.php';
     </div>
     <?php endif; ?>
 
-    <!-- System Overview: Bento Style -->
+    <!-- Kinerja toko: Bento Style -->
     <section>
         <div class="mb-4">
-            <h3 class="text-sm font-bold uppercase tracking-widest text-on-surface-variant/60">System Overview</h3>
+            <h3 class="text-sm font-bold uppercase tracking-widest text-on-surface-variant">Ringkasan hari ini</h3>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             <!-- Stat 1 -->
@@ -168,14 +172,18 @@ include BASE_PATH . '/templates/sidebar.php';
             <!-- Stat 4 -->
             <div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant/30 transition-all hover:border-primary/30 hover:shadow-md">
                 <div class="flex items-center justify-between mb-4">
-                    <span class="text-on-surface-variant text-sm font-medium">Pendapatan (Bulan Ini)</span>
+                    <span class="text-on-surface-variant text-sm font-medium">Penjualan bulan ini</span>
                     <div class="p-2 rounded-lg bg-primary-container text-on-primary-container">
                         <span class="material-symbols-outlined text-lg" data-icon="payments">payments</span>
                     </div>
                 </div>
                 <div class="flex items-baseline gap-1 mt-1">
-                    <span class="text-2xl font-semibold tracking-tight"><?= formatRupiah((float) $monthRevenue) ?></span>
+                    <span class="text-2xl font-semibold tracking-tight" id="dashboard-sales"><?= formatRupiah((float) $monthRevenue) ?></span>
                 </div>
+                <p class="text-xs mt-2 text-on-surface-variant">Servis dan retail · setelah retur</p>
+                <?php if (isKasir()): ?>
+                <a href="<?= BASE_URL ?>/laporan.php" class="block text-xs mt-2 text-primary font-semibold">Penerimaan bersih <?= formatRupiah($report->summary['net']) ?> · Lihat laporan</a>
+                <?php endif; ?>
             </div>
         </div>
     </section>
@@ -196,6 +204,17 @@ include BASE_PATH . '/templates/sidebar.php';
                 </div>
                 <div class="w-full relative h-[300px]">
                     <canvas id="chart-services" class="w-full h-full"></canvas>
+                    <dl id="chart-fallback" hidden>
+                        <?php foreach ($chartLabels as $i=>$day): ?>
+                            <div style="display:flex;gap:12px;align-items:center;margin:9px 0">
+                                <dt style="min-width:60px"><?= htmlspecialchars($day) ?></dt>
+                                <dd style="display:flex;align-items:center;gap:8px;flex:1">
+                                    <span style="height:12px;border-radius:3px;background:#5594bf;width:<?= 85*$chartData[$i]/max(1,max($chartData)) ?>%"></span>
+                                    <?= (int)$chartData[$i] ?>
+                                </dd>
+                            </div>
+                        <?php endforeach; ?>
+                    </dl>
                 </div>
             </div>
 
@@ -207,7 +226,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 </div>
                 
                 <?php if (empty($recentServices)): ?>
-                    <div class="p-12 flex flex-col items-center justify-center text-on-surface-variant/60">
+                    <div class="p-12 flex flex-col items-center justify-center text-on-surface-variant">
                         <span class="material-symbols-outlined text-4xl mb-2">assignment</span>
                         <p>Belum ada servis.</p>
                     </div>
@@ -216,11 +235,11 @@ include BASE_PATH . '/templates/sidebar.php';
                         <table class="w-full text-left">
                             <thead class="bg-surface-container-low/50 border-y border-surface-container-low">
                                 <tr>
-                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 whitespace-nowrap">No. Servis</th>
-                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 whitespace-nowrap">Unit</th>
-                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 whitespace-nowrap">Pelanggan</th>
-                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 whitespace-nowrap">Status</th>
-                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 text-right whitespace-nowrap">Tagihan</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap">No. Servis</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap">Unit</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap">Pelanggan</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap">Status</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant text-right whitespace-nowrap">Tagihan</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-surface-container-low">
@@ -280,17 +299,17 @@ include BASE_PATH . '/templates/sidebar.php';
                     <table class="w-full text-left">
                         <thead class="bg-surface-container-low/50 border-b border-surface-container-low">
                             <tr>
-                                <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 whitespace-nowrap">Unit & Servis</th>
-                                <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 whitespace-nowrap">Pelanggan</th>
-                                <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 whitespace-nowrap">Hari ke</th>
-                                <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant/70 whitespace-nowrap">Aksi</th>
+                                <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap">Unit & Servis</th>
+                                <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap">Pelanggan</th>
+                                <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap">Hari ke</th>
+                                <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-on-surface-variant whitespace-nowrap">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-surface-container-low">
                             <?php foreach ($abandonedItems as $a): ?>
                             <?php
                                 $unit    = trim(($a['device_brand'] ?? '') . ' ' . ($a['device_model'] ?? ''));
-                                $daysOld = daysDiff($a['created_at']);
+                                $daysOld = (int)$a['age'];
                                 require_once BASE_PATH . '/includes/wa-helper.php';
                                 $waMsg   = "Halo *{$a['name']}*, perangkat *{$unit}* (No: *{$a['service_number']}*) Anda belum diambil. Dimohon segera menghubungi kami.";
                                 $waLink  = generateWALink($a['phone'], $waMsg);
@@ -324,7 +343,7 @@ include BASE_PATH . '/templates/sidebar.php';
 
         </div>
 
-        <!-- Right: Inventory Alerts -->
+        <!-- Right: Peringatan stok -->
         <div class="w-full lg:w-[350px] flex-shrink-0 space-y-6 md:space-y-8">
             
             <!-- Inventory Alerts Card -->
@@ -384,11 +403,16 @@ include BASE_PATH . '/templates/sidebar.php';
 </div><!-- /page-content -->
 
 <?php
-$extraScripts = ['https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js'];
+$extraScripts = ['/assets/js/chart.umd.min.js'];
 $inlineScript = '
 document.addEventListener("DOMContentLoaded", function() {
     const ctx = document.getElementById("chart-services");
     if (!ctx) return;
+    if (typeof Chart === "undefined") {
+        ctx.style.display = "none";
+        document.getElementById("chart-fallback").hidden = false;
+        return;
+    }
     new Chart(ctx, {
         type: "bar",
         data: {
@@ -411,11 +435,11 @@ document.addEventListener("DOMContentLoaded", function() {
             scales: {
                 x: {
                     grid: { color: "rgba(42,53,80,0.6)" },
-                    ticks: { color: "#94a3b8" }
+                    ticks: { color: "#526578" }
                 },
                 y: {
                     grid: { color: "rgba(42,53,80,0.6)" },
-                    ticks: { color: "#94a3b8", stepSize: 1 },
+                    ticks: { color: "#526578", stepSize: 1 },
                     beginAtZero: true
                 }
             }

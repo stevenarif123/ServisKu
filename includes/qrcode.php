@@ -11,11 +11,8 @@
 function generateQRCode(string $text, int $size = 5): ?string {
     $libPath = BASE_PATH . '/vendor/phpqrcode/qrlib.php';
 
-    // Fallback: Gunakan Google Charts API jika library tidak ada
-    if (!file_exists($libPath)) {
-        $encoded = urlencode($text);
-        return "https://chart.googleapis.com/chart?chs=120x120&cht=qr&chl={$encoded}&choe=UTF-8";
-    }
+    // Browser membuat QR lokal bila pustaka PHP tidak dipasang.
+    if (!file_exists($libPath)) return null;
 
     // Gunakan phpqrcode library lokal
     require_once $libPath;

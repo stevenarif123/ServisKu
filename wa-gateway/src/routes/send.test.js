@@ -416,6 +416,7 @@ describe('Send Routes', () => {
       handler(req, res);
 
       expect(res.json).toHaveBeenCalledWith({
+        retryCount: 0,
         clientMessageId: 'status-1',
         status: 'sent',
         waMessageId: '3EB0ABC123',
@@ -456,6 +457,7 @@ describe('Send Routes', () => {
       handler(req, res);
 
       expect(res.json).toHaveBeenCalledWith({
+        retryCount: 0,
         clientMessageId: 'status-2',
         status: 'queued',
         waMessageId: null,

@@ -10,8 +10,16 @@ require_once BASE_PATH . '/includes/helpers.php';
 require_once BASE_PATH . '/includes/wa-helper.php';
 
 requireAuth();
+require_once BASE_PATH.'/includes/service-workflow.php';
+require_once BASE_PATH.'/includes/service-intake.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
+if (in_array($_SERVER['REQUEST_METHOD'] ?? '', ['POST', 'PUT', 'DELETE', 'PATCH'], true)) {
+    require_once BASE_PATH . '/includes/stock-availability.php';
+    require_once BASE_PATH . '/includes/stock-units.php';
+    require_once BASE_PATH . '/includes/checkout.php';
+    StockAvailability::guardEdits(db());
+}
 $action = $_GET['action'] ?? '';
 
 // ── GET ───────────────────────────────────────────────────────────────────────
@@ -24,7 +32,7 @@ if ($method === 'GET') {
         $s = db_one(
             "SELECT s.*, c.name AS customer_name, c.phone AS customer_phone
              FROM services s JOIN customers c ON c.id = s.customer_id
-             WHERE s.service_number = ?", [$sn]
+             WHERE s.service_number = ? AND s.deleted_at IS NULL", [$sn]
         );
         if (!$s) jsonError('Nomor servis tidak ditemukan', 404);
 
@@ -81,6 +89,7 @@ if ($method === 'GET') {
             $s['wa_chat_link'] = null;
         }
 
+        $s['workflow']=ServiceWorkflow::detail($id);
         jsonSuccess($s);
     }
 
@@ -99,8 +108,8 @@ if ($method === 'GET') {
     $where  = ["s.deleted_at IS NULL"];
     $params = [];
     if ($search) {
-        $where[]  = "(s.service_number LIKE ? OR c.name LIKE ? OR c.phone LIKE ?)";
-        $params   = array_merge($params, ["%{$search}%", "%{$search}%", "%{$search}%"]);
+        $where[]  = "(s.service_number LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR normalized_phone(c.phone) LIKE ?)";
+        $params   = array_merge($params, ["%{$search}%", "%{$search}%", "%{$search}%", (customerPhone($search,true) ?: '#').'%']);
     }
     if ($status) {
         $where[]  = "s.status = ?";
@@ -147,7 +156,7 @@ if ($method === 'POST') {
     $complaint   = trim($data['complaint']    ?? '');
 
     if (!$customerId) jsonError('Pelanggan wajib dipilih');
-    if (empty($deviceType)) jsonError('Tipe perangkat wajib diisi');
+    if (!in_array($deviceType,['laptop','hp','tablet','lainnya'],true)) jsonError('Pilih kategori perangkat yang tersedia.');
     if (empty($complaint))  jsonError('Keluhan pelanggan wajib diisi');
 
     // Cek customer ada
@@ -156,28 +165,38 @@ if ($method === 'POST') {
 
     $user = currentUser();
 
-    // Generate nomor servis
-    $serviceNumber = generateServiceNumber();
-
-    // Masa garansi default
-    $warrantyDays = (int) get_setting('default_warranty_days', '30');
-
-    // Foto: ambil dari session temp upload jika ada
-    $photos = $data['photos'] ?? [];
-    if (is_string($photos)) $photos = json_decode($photos, true) ?? [];
-
-    // Signature
-    $signature  = $data['signature']   ?? null;
-    $tcAgreed   = !empty($data['tc_agreed']) ? 1 : 0;
-    $tcAgreedAt = $tcAgreed ? date('Y-m-d H:i:s') : null;
-
-    // Checklist kondisi fisik
-    $checklist = $data['checklist'] ?? [];
-    if (is_string($checklist)) $checklist = json_decode($checklist, true) ?? [];
+    $warrantyDays=(int)get_setting('default_warranty_days','30');
+    if (empty(trim($data['device_brand'] ?? ''))) jsonError('Merk perangkat wajib diisi.');
+    $tech=(int)($data['technician_id'] ?? 0);
+    if ($tech && !db_one("SELECT id FROM users WHERE id=? AND role='teknisi' AND is_active=1",[$tech])) {
+        jsonError('Teknisi tidak aktif.');
+    }
+    if (!ServiceWorkflow::available()) jsonError('Penerimaan memerlukan skema v6. Hubungi admin.',409);
 
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        // Kunci penulisan sebelum memeriksa pengulangan dan membuat nomor tiket.
+        if (db_exec('UPDATE customers SET total_services=total_services WHERE id=?',[$customerId])!==1) {
+            throw new DomainException('Pelanggan berubah. Pilih ulang profil.');
+        }
+        $draft=ServiceIntake::key($data['draft_id'] ?? null);
+        $payload=$data;
+        unset($payload['signature']);
+        ksort($payload);
+        $fingerprint=hash_hmac('sha256',json_encode($payload,JSON_THROW_ON_ERROR),$draft);
+        $existing=db_one("SELECT i.fingerprint,s.id,s.service_number,s.deleted_at FROM service_intakes i
+            JOIN services s ON s.id=i.service_id WHERE i.draft_id=?",[$draft]);
+        if ($existing) {
+            if ($existing['deleted_at']!==null || !hash_equals($existing['fingerprint'],$fingerprint)) {
+                throw new DomainException('Draf ini sudah diterima. Periksa riwayat sebelum membuat tiket baru.');
+            }
+            $pdo->rollBack();
+            jsonSuccess(['id'=>$existing['id'],'service_number'=>$existing['service_number'],
+                'print_url'=>BASE_URL.'/cetak-nota.php?id='.$existing['id'],'wa_sent'=>false,'wa_link'=>null],'Tiket sudah tersimpan.');
+        }
+        $intake=ServiceIntake::validate($data);
+        $serviceNumber=generateServiceNumber();
         $serviceId = db_insert('services', [
             'service_number'     => $serviceNumber,
             'customer_id'        => $customerId,
@@ -188,18 +207,21 @@ if ($method === 'POST') {
             'device_password'    => trim($data['device_password']   ?? ''),
             'complaint'          => $complaint,
             'initial_diagnosis'  => trim($data['initial_diagnosis'] ?? ''),
-            'checklist_condition'=> $checklist ? json_encode($checklist, JSON_UNESCAPED_UNICODE) : null,
-            'photos'             => $photos ? json_encode($photos, JSON_UNESCAPED_UNICODE) : null,
-            'signature'          => $signature,
-            'tc_agreed'          => $tcAgreed,
-            'tc_agreed_at'       => $tcAgreedAt,
+            'checklist_condition'=> json_encode($data['checklist'],JSON_THROW_ON_ERROR),
+            'photos'             => $intake['photos'],
+            'signature'          => $data['signature'],
+            'tc_agreed'          => 1,
+            'tc_agreed_at'       => date('Y-m-d H:i:s'),
+            'technician_id'      => $tech ?: null,
             'status'             => 'antrian',
             'priority'           => $data['priority'] ?? 'normal',
-            'estimated_cost'     => (float) ($data['estimated_cost'] ?? 0),
+            'estimated_cost'     => Checkout::amount($data['estimated_cost'] ?? 0),
             'warranty_days'      => $warrantyDays,
             'received_by'        => $user['id'],
         ]);
 
+        db_insert('service_intakes',$intake+['service_id'=>$serviceId,'draft_id'=>$draft,'fingerprint'=>$fingerprint]);
+        logAudit('create','services',$serviceId,null,['service_number'=>$serviceNumber]);
         // Update counter pelanggan
         db_exec("UPDATE customers SET total_services = total_services + 1, updated_at = datetime('now','localtime') WHERE id = ?", [$customerId]);
 
@@ -215,11 +237,8 @@ if ($method === 'POST') {
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        jsonError(APP_DEBUG ? ('Gagal membuat servis: ' . $e->getMessage()) : 'Gagal membuat servis');
+        jsonError($e instanceof DomainException ? $e->getMessage() : 'Gagal membuat servis. Periksa draf dan coba lagi.',409);
     }
-
-    // Generate QR Code path (placeholder, QR generate saat cetak nota)
-    logAudit('create', 'services', $serviceId, null, ['service_number' => $serviceNumber]);
 
     // Generate WA link (user konfirmasi kirim dari frontend)
     $serviceData = db_one(
@@ -246,11 +265,25 @@ if ($method === 'POST') {
 // ── PUT (Update Status / Data) ────────────────────────────────────────────────
 if ($method === 'PUT') {
     $id   = (int) ($_GET['id'] ?? 0);
-    $data = json_decode(file_get_contents('php://input'), true) ?? [];
-    $old  = db_one("SELECT * FROM services WHERE id = ?", [$id]);
+    $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+    $old  = db_one("SELECT * FROM services WHERE id = ? AND deleted_at IS NULL", [$id]);
     if (!$old) jsonError('Servis tidak ditemukan', 404);
 
     $user = currentUser();
+
+    if (in_array($action,['estimate','decision','inspection'],true)) {
+        $pdo=db();
+        try {
+            $pdo->beginTransaction();
+            lockServiceForStatus($old);
+            $result=ServiceWorkflow::record($old,$action,$data);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            jsonError($e instanceof DomainException ? $e->getMessage() : 'Catatan workshop gagal disimpan.',409);
+        }
+        jsonSuccess($result,$result['message']);
+    }
 
     // Update status
     if ($action === 'status') {
@@ -261,34 +294,54 @@ if ($method === 'PUT') {
 
         $updateData = ['status' => $newStatus];
 
-        // Set completed_at saat status selesai
-        if (in_array($newStatus, ['selesai', 'siap_diambil']) && empty($old['completed_at'])) {
-            $updateData['completed_at'] = date('Y-m-d H:i:s');
-            // Set warranty_until
-            $warrantyDays = (int) ($old['warranty_days'] ?? 30);
-            $updateData['warranty_until'] = date('Y-m-d', strtotime("+{$warrantyDays} days"));
+        if ($newStatus==='dikerjakan') $updateData['completed_at']=null;
+        $pdo = db();
+        try {
+            $pdo->beginTransaction();
+            lockServiceForStatus($old);
+            if ($newStatus === 'diambil' && $old['payment_status'] !== 'lunas') {
+                throw new DomainException('Selesaikan pembayaran sampai lunas sebelum penyerahan.');
+            }
+            if (isset($data['version']) && (int)$data['version']!==(int)$old['version']) throw new DomainException('Muat ulang versi tiket.');
+            ServiceWorkflow::transition($old,$newStatus);
+            if ($newStatus==='diambil') {
+                $paid=db_one("SELECT SUM(received) paid, MAX(payment_status='lunas') settled FROM payment_journal WHERE service_id=?",[$id]);
+                if (!$paid['settled'] || (int)$paid['paid']!==(int)$old['total_bill']
+                    || (int)$old['paid_amount']!==(int)$old['total_bill']
+                    || db_one("SELECT 1 FROM payment_corrections WHERE service_id=? AND status<>'rejected'",[$id])) {
+                    throw new DomainException('Periksa pelunasan di jurnal dan koreksi sebelum serah terima.');
+                }
+                $proof=[];
+                $proxy=!empty($data['proxy']);
+                foreach (['receiver','authorization','evidence','accessories'] as $key) {
+                    $value=trim($data[$key]??'');
+                    if (($value==='' && ($key!=='authorization'||$proxy)) || strlen($value)>500) {
+                        throw new DomainException('Lengkapi penerima, bukti, kelengkapan dan izin bila diwakilkan.');
+                    }
+                    $proof[$key]=$value;
+                }
+                $now=new DateTimeImmutable();
+                $days=max(0,(int)$old['warranty_days']);
+                $updateData['picked_up_at']=$now->format('Y-m-d H:i:s');
+                $updateData['warranty_until']=$days ? $now->modify("+$days days")->format('Y-m-d') : null;
+                db_insert('service_handoffs',$proof+['service_id'=>$id,'actor_id'=>$user['id'],'proxy'=>(int)$proxy,
+                    'serial'=>$old['serial_number'],'terms'=>$old['warranty_notes'],'warranty_days'=>$days,
+                    'warranty_until'=>$updateData['warranty_until'],'reminder'=>(int)(!$proxy && !empty($data['reminder']))]);
+            }
+            if ($newStatus === 'batal') {
+                releaseServiceParts($old, ($data['disposition'] ?? '') === 'karantina');
+                $updateData += ['total_bill'=>0, 'total_parts_cost'=>0, 'total_parts_modal'=>0];
+            }
+            db_update('services', $updateData, 'id = ?', [$id]);
+            db_insert('service_logs', [
+                'service_id' => $id, 'type' => 'status_change', 'old_value' => $old['status'],
+                'new_value' => $newStatus, 'message' => $data['message'] ?? null, 'user_id' => $user['id'],
+            ]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            jsonError($e instanceof DomainException || APP_DEBUG ? $e->getMessage() : 'Status servis gagal disimpan.');
         }
-
-        // BUG 9 fix: Saat dibatalkan, reset total tagihan dan hapus parts
-        if ($newStatus === 'batal') {
-            $updateData['total_bill'] = 0;
-            $updateData['total_parts_cost'] = 0;
-            $updateData['total_parts_modal'] = 0;
-            // Hapus service_details (reservasi part) karena servis dibatalkan
-            db_delete('service_details', 'service_id = ?', [$id]);
-        }
-
-        db_update('services', $updateData, 'id = ?', [$id]);
-
-        // Log status change
-        db_insert('service_logs', [
-            'service_id' => $id,
-            'type'       => 'status_change',
-            'old_value'  => $old['status'],
-            'new_value'  => $newStatus,
-            'message'    => $data['message'] ?? null,
-            'user_id'    => $user['id'],
-        ]);
 
         logAudit('update', 'services', $id, ['status' => $old['status']], ['status' => $newStatus]);
 
@@ -330,8 +383,9 @@ if ($method === 'PUT') {
     if ($action === 'assign') {
         requireRole(['admin', 'kasir']);
         $techId = (int) ($data['technician_id'] ?? 0);
-        $tech   = $techId ? db_one("SELECT id, full_name FROM users WHERE id = ? AND role = 'teknisi'", [$techId]) : null;
-        db_update('services', ['technician_id' => $techId ?: null], 'id = ?', [$id]);
+        $tech   = $techId ? db_one("SELECT id, full_name FROM users WHERE id = ? AND role = 'teknisi' AND is_active=1", [$techId]) : null;
+        if ($techId && !$tech) jsonError('Teknisi tidak tersedia.');
+        if (!db_exec("UPDATE services SET technician_id=?,version=version+1 WHERE id=? AND deleted_at IS NULL AND status NOT IN ('batal','diambil')",[$techId ?: null,$id])) jsonError('Tiket ditutup.');
         db_insert('service_logs', [
             'service_id' => $id, 'type' => 'note',
             'message'    => 'Assign ke teknisi: ' . ($tech['full_name'] ?? 'Tidak ada'),
@@ -355,20 +409,17 @@ if ($method === 'PUT') {
 
     // Update data umum
     requireRole(['admin', 'kasir']);
-    $allowed = ['priority', 'estimated_cost', 'service_fee', 'warranty_days', 'warranty_notes', 'initial_diagnosis'];
+    $allowed = ['priority', 'service_fee', 'warranty_days', 'warranty_notes', 'initial_diagnosis'];
     $update  = [];
     foreach ($allowed as $field) {
         if (isset($data[$field])) $update[$field] = $data[$field];
     }
     if (empty($update)) jsonError('Tidak ada data yang diubah');
-    db_update('services', $update, 'id = ?', [$id]);
-
-    // Jika biaya jasa/diskon berubah, total tagihan harus dihitung ulang
-    if (array_key_exists('service_fee', $update) || array_key_exists('discount', $update)) {
-        recalcServiceBill($id);
+    try {
+        Checkout::editService($id, $update);
+    } catch (Throwable $e) {
+        jsonError($e instanceof DomainException ? $e->getMessage() : 'Data gagal diperbarui.', 409);
     }
-
-    logAudit('update', 'services', $id, $old, $update);
     jsonSuccess(null, 'Data servis diperbarui');
 }
 
@@ -385,19 +436,22 @@ if ($method === 'DELETE') {
 
     $user = currentUser();
 
-    // Soft delete: tandai sebagai dihapus, bukan hapus permanen
-    db_exec(
-        "UPDATE services SET deleted_at = datetime('now','localtime'), deleted_by = ?, updated_at = datetime('now','localtime') WHERE id = ?",
-        [$user['id'], $id]
-    );
-
-    db_insert('service_logs', [
-        'service_id' => $id,
-        'type'       => 'deleted',
-        'message'    => 'Servis dihapus (soft delete)',
-        'user_id'    => $user['id'],
-    ]);
-
+    $pdo = db();
+    try {
+        $pdo->beginTransaction();
+        lockServiceForStatus($old);
+        releaseServiceParts($old);
+        db_exec("UPDATE services SET deleted_at=datetime('now','localtime'), deleted_by=?,
+            updated_at=datetime('now','localtime') WHERE id=?", [$user['id'], $id]);
+        db_exec('UPDATE customers SET total_services=(SELECT COUNT(*) FROM services WHERE customer_id=customers.id AND deleted_at IS NULL) WHERE id=?',[$old['customer_id']]);
+        db_insert('service_logs', [
+            'service_id'=>$id, 'type'=>'deleted', 'message'=>'Servis dihapus (soft delete)', 'user_id'=>$user['id'],
+        ]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        jsonError($e instanceof DomainException || APP_DEBUG ? $e->getMessage() : 'Servis gagal dihapus.');
+    }
     logAudit('delete', 'services', $id, $old, null);
     jsonSuccess(null, 'Servis berhasil dihapus');
 }
@@ -405,27 +459,22 @@ if ($method === 'DELETE') {
 jsonError('Method tidak diizinkan', 405);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function recalcServiceBill(int $serviceId): float {
-    $parts = db_one(
-        "SELECT COALESCE(SUM(sell_price * quantity), 0) AS total_parts,
-                COALESCE(SUM(buy_price * quantity), 0) AS total_modal
-         FROM service_details
-         WHERE service_id = ?",
-        [$serviceId]
-    );
+function lockServiceForStatus(array $service): void {
+    $changed = db_exec("UPDATE services SET version=version+1 WHERE id=? AND version=? AND deleted_at IS NULL
+        AND payment_status <> 'dikembalikan'",
+        [$service['id'], $service['version']]);
+    if ($changed !== 1) throw new DomainException('Servis berubah atau sudah dihapus. Muat ulang servis.');
+}
 
-    $svc = db_one("SELECT service_fee, discount FROM services WHERE id = ?", [$serviceId]);
-    $partsTotal = (float) ($parts['total_parts'] ?? 0);
-    $partsModal = (float) ($parts['total_modal'] ?? 0);
-    $serviceFee = (float) ($svc['service_fee'] ?? 0);
-    $discount   = (float) ($svc['discount'] ?? 0);
-    $totalBill  = max(0, $partsTotal + $serviceFee - $discount);
-
-    db_update('services', [
-        'total_parts_cost'  => $partsTotal,
-        'total_parts_modal' => $partsModal,
-        'total_bill'        => $totalBill,
-    ], 'id = ?', [$serviceId]);
-
-    return $totalBill;
+function releaseServiceParts(array $service, bool $quarantineConfirmed = false): void {
+    if (in_array($service['payment_status'], ['dp','lunas'], true) || $service['dp_amount'] > 0 || $service['paid_amount'] > 0) {
+        throw new DomainException('Selesaikan koreksi pembayaran sebelum membatalkan nota.');
+    }
+    $id = (int)$service['id'];
+    StockUnits::requireSchema();
+    if (!$quarantineConfirmed && db_one("SELECT 1 FROM service_details WHERE service_id=? AND stock_state='terpasang'", [$id])) {
+        throw new DomainException('Lepas part terpasang dan konfirmasi karantina sebelum membatalkan servis.');
+    }
+    StockUnits::service($id, 'release');
+    db_delete('service_details', 'service_id=?', [$id]);
 }

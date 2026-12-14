@@ -36,6 +36,8 @@ if ($action === 'change_password') {
         'must_change_password' => 0,
     ], 'id = ?', [$user['id']]);
 
+    // Pembaruan DB berhasil. Hentikan pengalihan wajib pada sesi ini.
+    $_SESSION['must_change_password'] = 0;
     logAudit('change_password', 'users', $user['id']);
     jsonSuccess(null, 'Password berhasil diubah');
 }
@@ -108,7 +110,12 @@ if ($method === 'PUT') {
     $update = [];
     if (isset($data['full_name']) && trim($data['full_name'])) $update['full_name'] = trim($data['full_name']);
     if (isset($data['username'])  && trim($data['username']))  $update['username']  = trim($data['username']);
-    if (isset($data['role']))      $update['role']      = $data['role'];
+    if (isset($data['role'])) {
+        if (!in_array($data['role'], ['admin', 'kasir', 'teknisi'], true)) {
+            jsonError('Role tidak valid');
+        }
+        $update['role'] = $data['role'];
+    }
     if (isset($data['phone']))     $update['phone']     = trim($data['phone']);
     if (isset($data['is_active'])) $update['is_active'] = (int)$data['is_active'];
 

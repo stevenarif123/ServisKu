@@ -12,9 +12,9 @@ $navItems = [
     [
         'section' => 'Utama',
         'items'   => [
-            ['id'=>'dashboard',    'label'=>'Dashboard',     'icon'=>'dashboard',   'href'=>'/index.php',        'roles'=>['admin','kasir','teknisi']],
+            ['id'=>'dashboard',    'label'=>'Beranda',     'icon'=>'dashboard',   'href'=>'/index.php',        'roles'=>['admin','kasir','teknisi']],
             ['id'=>'input-servis', 'label'=>'Terima Servis', 'icon'=>'add_box',     'href'=>'/input-servis.php', 'roles'=>['admin','kasir']],
-            ['id'=>'upload-foto',  'label'=>'Upload Foto HP','icon'=>'add_a_photo', 'href'=>'/upload-foto.php',  'roles'=>['admin','kasir','teknisi']],
+            ['id'=>'upload-foto',  'label'=>'Unggah foto','icon'=>'add_a_photo', 'href'=>'/upload-foto.php',  'roles'=>['admin','kasir','teknisi']],
             ['id'=>'workshop',     'label'=>'Workshop',      'icon'=>'view_kanban', 'href'=>'/workshop.php',     'roles'=>['admin','kasir','teknisi']],
         ],
     ],
@@ -22,24 +22,27 @@ $navItems = [
         'section' => 'Data',
         'items'   => [
             ['id'=>'pelanggan',  'label'=>'Pelanggan',  'icon'=>'group',       'href'=>'/pelanggan.php',  'roles'=>['admin','kasir']],
-            ['id'=>'inventory',  'label'=>'Inventory',  'icon'=>'inventory_2', 'href'=>'/inventory.php',  'roles'=>['admin','kasir','teknisi'],
+            ['id'=>'inventory',  'label'=>'Persediaan',  'icon'=>'inventory_2', 'href'=>'/inventory.php',  'roles'=>['admin','kasir','teknisi'],
              'badge' => $lowStockCount > 0 ? $lowStockCount : null],
-            ['id'=>'supplier',   'label'=>'Supplier & PO', 'icon'=>'local_shipping', 'href'=>'/supplier.php', 'roles'=>['admin','kasir']],
+            ['id'=>'supplier',   'label'=>'Pemasok &amp; PO', 'icon'=>'local_shipping', 'href'=>'/supplier.php', 'roles'=>['admin','kasir']],
         ],
     ],
     [
         'section' => 'Keuangan',
         'items'   => [
             ['id'=>'kasir',        'label'=>'Kasir Servis',  'icon'=>'payments',            'href'=>'/kasir.php',        'roles'=>['admin','kasir']],
-            ['id'=>'kasir-retail', 'label'=>'Kasir Retail',  'icon'=>'point_of_sale',       'href'=>'/kasir-retail.php', 'roles'=>['admin','kasir']],
-            ['id'=>'upload-bukti-bayar', 'label'=>'Upload Bukti Bayar', 'icon'=>'add_photo_alternate', 'href'=>'/upload-bukti-bayar.php', 'roles'=>['admin','kasir']],
+            ['id'=>'kasir-retail', 'label'=>'Kasir eceran',  'icon'=>'point_of_sale',       'href'=>'/kasir-retail.php', 'roles'=>['admin','kasir']],
+            ['id'=>'giliran',      'label'=>'Giliran kas', 'icon'=>'point_of_sale', 'href'=>'/giliran.php', 'roles'=>['admin','kasir']],
+            ['id'=>'koreksi',      'label'=>'Retur dan DP',  'icon'=>'assignment_return',   'href'=>'/koreksi.php',      'roles'=>['admin','kasir']],
+            ['id'=>'upload-bukti-bayar', 'label'=>'Bukti pembayaran', 'icon'=>'add_photo_alternate', 'href'=>'/upload-bukti-bayar.php', 'roles'=>['admin','kasir']],
             ['id'=>'laporan',      'label'=>'Laporan',       'icon'=>'insights',            'href'=>'/laporan.php',      'roles'=>['admin','kasir']],
             ['id'=>'pengaturan-promo', 'label'=>'Promo & Diskon', 'icon'=>'local_offer', 'href'=>'/pengaturan-promo.php', 'roles'=>['admin']],
         ],
     ],
     [
-        'section' => 'After-Sales',
+        'section' => 'Purnajual',
         'items'   => [
+            ['id'=>'antrean-wa', 'label'=>'Antrean WA', 'icon'=>'forum', 'href'=>'/antrean-wa.php', 'roles'=>['admin','kasir']],
             ['id'=>'garansi', 'label'=>'Garansi & CRM', 'icon'=>'verified',    'href'=>'/garansi.php', 'roles'=>['admin','kasir','teknisi']],
         ],
     ],
@@ -49,17 +52,17 @@ $navItems = [
             ['id'=>'whatsapp-admin', 'label'=>'WhatsApp Gateway', 'icon'=>'chat', 'href'=>'/whatsapp-admin.php', 'roles'=>['admin']],
             ['id'=>'pengaturan', 'label'=>'Pengaturan', 'icon'=>'settings',    'href'=>'/pengaturan.php', 'roles'=>['admin'],
              'badge' => $abandonedCount > 0 ? $abandonedCount : null],
-            ['id'=>'audit-log',  'label'=>'Audit Log',  'icon'=>'receipt_long','href'=>'/audit-log.php',  'roles'=>['admin']],
+            ['id'=>'audit-log',  'label'=>'Log aktivitas',  'icon'=>'receipt_long','href'=>'/audit-log.php',  'roles'=>['admin']],
         ],
     ],
 ];
 
 // Urutan sidebar disesuaikan per role agar menu utama tiap role lebih cepat diakses.
 $sectionOrderByRole = [
-    'default' => ['Utama', 'Data', 'Keuangan', 'After-Sales', 'Sistem'],
-    'admin'   => ['Utama', 'Data', 'Keuangan', 'After-Sales', 'Sistem'],
-    'kasir'   => ['Keuangan', 'Utama', 'Data', 'After-Sales', 'Sistem'],
-    'teknisi' => ['Utama', 'Data', 'After-Sales', 'Keuangan', 'Sistem'],
+    'default' => ['Utama', 'Data', 'Keuangan', 'Purnajual', 'Sistem'],
+    'admin'   => ['Utama', 'Data', 'Keuangan', 'Purnajual', 'Sistem'],
+    'kasir'   => ['Keuangan', 'Utama', 'Data', 'Purnajual', 'Sistem'],
+    'teknisi' => ['Utama', 'Data', 'Purnajual', 'Keuangan', 'Sistem'],
 ];
 
 $itemOrderByRole = [
@@ -67,19 +70,19 @@ $itemOrderByRole = [
         'Utama'       => ['dashboard', 'input-servis', 'workshop', 'upload-foto'],
         'Data'        => ['pelanggan', 'inventory'],
         'Keuangan'    => ['kasir', 'upload-bukti-bayar', 'laporan', 'pengaturan-promo'],
-        'After-Sales' => ['garansi'],
+        'Purnajual' => ['garansi'],
         'Sistem'      => ['whatsapp-admin', 'pengaturan', 'audit-log'],
     ],
     'kasir' => [
         'Keuangan'    => ['kasir', 'upload-bukti-bayar', 'laporan'],
         'Utama'       => ['input-servis', 'workshop', 'dashboard', 'upload-foto'],
         'Data'        => ['pelanggan', 'inventory'],
-        'After-Sales' => ['garansi'],
+        'Purnajual' => ['garansi'],
     ],
     'teknisi' => [
         'Utama'       => ['workshop', 'upload-foto', 'dashboard', 'input-servis'],
         'Data'        => ['inventory', 'pelanggan'],
-        'After-Sales' => ['garansi'],
+        'Purnajual' => ['garansi'],
     ],
 ];
 
@@ -108,92 +111,68 @@ foreach ($navItems as &$section) {
     });
 }
 unset($section);
+$quick = match ($role) {
+    'teknisi'=>['dashboard'=>'Tugas saya','workshop'=>'Workshop','upload-foto'=>'Foto','inventory'=>'Stok'],
+    'kasir'=>['dashboard'=>'Loket','workshop'=>'Workshop','kasir'=>'Kasir','kasir-retail'=>'Eceran','giliran'=>'Giliran'],
+    default=>['dashboard'=>'Tinjauan','workshop'=>'Workshop','kasir'=>'Kasir','inventory'=>'Stok','laporan'=>'Laporan'],
+};
+$byId = [];
+foreach ($navItems as $section) foreach ($section['items'] as $item) {
+    if (in_array($role,$item['roles'],true)) $byId[$item['id']] = $item;
+}
+$shortcuts = match ($role) {
+    'teknisi'=>['dashboard'=>'Tugas','upload-foto'=>'Foto','inventory'=>'Stok'],
+    'kasir'=>['dashboard'=>'Loket','input-servis'=>'Terima','kasir'=>'Kasir'],
+    default=>['dashboard'=>'Tinjauan','giliran'=>'Kas','laporan'=>'Laporan'],
+};
+$activePage = match (basename($_SERVER['SCRIPT_NAME'])) {
+    'kasir-retail.php'=>'kasir-retail', 'audit-log.php'=>'audit-log', 'whatsapp-inbox.php'=>'antrean-wa',
+    default=>$activePage,
+};
+$brand = '<svg viewBox="0 0 36 36" class="sk-mark" aria-hidden="true"><rect width="36" height="36" fill="#184fbc" rx="10"/><path d="M24 9h-8l-5 5 4 4h6l4 4-5 5h-8" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="25" cy="9" r="2.4" fill="#7ce7cc"/></svg>';
 ?>
-
-<!-- SideNavBar -->
-<aside class="h-screen w-64 fixed left-0 top-0 bg-surface-container-low border-r border-transparent flex flex-col py-4 z-50 transition-transform duration-300 transform -translate-x-full md:translate-x-0" id="sidebar">
-    <div class="px-5 mb-5 flex justify-between items-center">
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm">
-                <span class="material-symbols-outlined" data-icon="settings_suggest">settings_suggest</span>
-            </div>
-            <div>
-                <h1 class="text-lg font-bold tracking-tighter text-primary"><?= htmlspecialchars(get_setting('shop_name', 'ServisKu')) ?></h1>
-                <p class="text-[0.7rem] text-on-surface-variant leading-tight">Service Management</p>
-            </div>
-        </div>
-        <!-- Mobile Close Button -->
-        <button class="md:hidden text-on-surface-variant" onclick="document.getElementById('sidebar').classList.add('-translate-x-full');">
-            <span class="material-symbols-outlined">close</span>
-        </button>
+<div class="sk-shade" hidden onclick="closeSidebar()"></div>
+<aside id="sidebar" class="sk-drawer" aria-label="Menu aplikasi" inert>
+    <div class="sk-top"><b><?=$brand?> ServisKu</b>
+        <button id="close-sidebar" aria-label="Tutup menu" onclick="closeSidebar()"><span class="material-symbols-outlined">close</span></button>
     </div>
-
-    <!-- Navigation items (Scrollable) -->
-    <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 scrollbar-thin">
-        <?php foreach ($navItems as $section): ?>
-            <?php
-            // Filter items berdasarkan role
-            $visibleItems = array_filter($section['items'], fn($item) => in_array($role, $item['roles']));
-            if (empty($visibleItems)) continue;
-            ?>
-            <div class="px-2 pt-2 pb-1 text-[0.65rem] font-bold text-outline-variant uppercase tracking-wider">
-                <?= $section['section'] ?>
-            </div>
+    <label class="sk-menu-filter"><span class="material-symbols-outlined">search</span><input type="search" placeholder="Cari menu" aria-label="Cari menu"></label>
+    <nav aria-label="Semua menu">
+        <?php foreach ($navItems as $section):
+            $visibleItems = array_filter($section['items'], fn($item)=>isset($byId[$item['id']]));
+            if (!$visibleItems) continue; ?>
+            <section><h2><?=htmlspecialchars($section['section'])?></h2>
             <?php foreach ($visibleItems as $item): ?>
-                <?php $isActive = ($activePage === $item['id']); ?>
-                <a href="<?= BASE_URL . $item['href'] ?>"
-                   class="group flex items-center justify-between px-3 py-2 rounded-lg transition-all <?= $isActive ? 'text-primary font-bold bg-surface-container-lowest/80 border-r-4 border-primary shadow-sm' : 'text-on-surface/70 hover:bg-surface-container-lowest/40 font-medium' ?>"
-                   id="nav-<?= $item['id'] ?>">
-                    <div class="flex items-center space-x-2.5">
-                        <span class="material-symbols-outlined text-[18px]" data-icon="<?= $item['icon'] ?>"><?= $item['icon'] ?></span>
-                        <span class="text-[0.83rem] leading-tight"><?= $item['label'] ?></span>
-                    </div>
-                    <?php if (!empty($item['badge'])): ?>
-                        <span class="bg-error text-on-error text-[0.65rem] font-bold px-2 py-0.5 rounded-full inline-block text-center"><?= $item['badge'] ?></span>
-                    <?php endif; ?>
+                <a href="<?= BASE_URL . $item['href'] ?>" <?=$activePage===$item['id']?'aria-current="page"':''?> id="nav-<?= $item['id'] ?>">
+                    <span class="material-symbols-outlined"><?= $item['icon'] ?></span>
+                    <span><?=$item['label']?></span>
+                    <?php if (!empty($item['badge'])): ?><b><?=(int)$item['badge']?></b><?php endif; ?>
                 </a>
-            <?php endforeach; ?>
+            <?php endforeach; ?></section>
         <?php endforeach; ?>
+        <p id="menu-none" hidden>Tidak ada menu yang cocok.</p>
     </nav>
-
-    <!-- Bottom Actions & User Profile -->
-    <div class="mt-auto px-3 pt-2 border-t border-outline-variant/20 space-y-0.5">
-        <?php if (isAdmin()): ?>
-        <a href="<?= BASE_URL ?>/pengaturan.php" class="group flex items-center space-x-2.5 px-3 py-2 rounded-lg text-on-surface/70 hover:bg-surface-container-lowest/40 transition-all font-medium">
-            <span class="material-symbols-outlined text-[18px]" data-icon="settings">settings</span>
-            <span class="text-[0.83rem]">Pengaturan</span>
-        </a>
-        <?php endif; ?>
-        <a href="<?= BASE_URL ?>/api/auth.php?action=logout" onclick="return confirm('Yakin ingin keluar?')" class="group flex items-center space-x-2.5 px-3 py-2 rounded-lg text-error hover:bg-error/10 transition-all font-medium">
-            <span class="material-symbols-outlined text-[18px]" data-icon="logout">logout</span>
-            <span class="text-[0.83rem]">Log Out</span>
-        </a>
+    <div class="sk-user"><div><b><?=htmlspecialchars($user['full_name']??'Petugas')?></b><small><?=getRoleLabel($role)?></small></div>
+        <a href="<?= BASE_URL ?>/api/auth.php?action=logout" onclick="return confirm('Yakin ingin keluar?')"><span class="material-symbols-outlined">logout</span>Keluar</a>
     </div>
 </aside>
-
-<!-- Main Container -->
-<main class="min-w-0 w-full md:w-[calc(100%-16rem)] md:ml-64 min-h-screen flex flex-col overflow-x-hidden transition-all duration-300">
-
-<!-- TopAppBar -->
-<header class="w-full h-16 sticky top-0 z-40 bg-surface/80 backdrop-blur-md flex justify-between items-center px-4 md:px-8 border-b border-surface-container">
-    <div class="flex items-center gap-4">
-        <!-- Mobile Sidebar Toggle -->
-        <button class="md:hidden w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant flex-shrink-0" onclick="document.getElementById('sidebar').classList.remove('-translate-x-full');">
-            <span class="material-symbols-outlined">menu</span>
-        </button>
-        <h2 class="text-lg font-semibold tracking-tight text-on-surface truncate"><?= htmlspecialchars($pageTitle) ?></h2>
-    </div>
-
-    <div class="flex items-center gap-2 md:gap-6">
-        <!-- New Servis CTA -->
-        <a href="<?= BASE_URL ?>/input-servis.php" class="hidden md:flex items-center px-4 py-2 bg-primary text-on-primary rounded-lg font-semibold text-sm hover:opacity-90 transition-opacity gap-2 shadow-sm">
-            <span class="material-symbols-outlined text-sm">add</span>
-            Terima Servis Baru
-        </a>
-
-        <div class="flex items-center gap-2 md:gap-4 relative">
+<main class="sk-main">
+<header class="sk-bar">
+    <div class="sk-wrap">
+        <div class="sk-start">
+            <button id="open-sidebar" aria-controls="sidebar" aria-label="Buka menu" aria-expanded="false" onclick="toggleSidebar()">
+                <span class="material-symbols-outlined">menu</span><span>Menu</span>
+            </button>
+            <a class="sk-logo" href="<?=BASE_URL?>/index.php"><?=$brand?><span>Servis<em>Ku</em></span></a>
+        </div>
+        <nav class="sk-quick" aria-label="Menu utama">
+            <?php foreach ($quick as $id=>$label): if (!isset($byId[$id])) continue; ?>
+            <a href="<?=BASE_URL.$byId[$id]['href']?>" <?=$id===$activePage?'aria-current="page"':''?>><?=$label?></a>
+            <?php endforeach; ?>
+        </nav>
+        <div class="sk-tools">
             <!-- WA Gateway Status Indicator -->
-            <?php if ($waGatewayEnabled): ?>
+            <?php if ($waGatewayEnabled && isAdmin()): ?>
             <a href="<?= BASE_URL ?>/whatsapp-admin.php" id="wa-status-indicator" class="flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-surface-container transition-colors" title="WhatsApp: Memeriksa...">
                 <span class="wa-dot wa-dot--disconnected" id="wa-status-dot"></span>
                 <span class="hidden md:inline text-[0.7rem] text-on-surface-variant" id="wa-status-label">WA</span>
@@ -202,12 +181,12 @@ unset($section);
 
             <!-- User Internal Notifications Bell -->
             <?php if ($userNotifCount > 0): ?>
-            <button onclick="toggleUserNotifications()" class="relative w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant" title="Notifikasi Anda">
+            <button onclick="toggleUserNotifications()" class="relative w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant" title="Notifikasi Anda" aria-label="Notifikasi Anda">
                 <span class="material-symbols-outlined">mail</span>
                 <span class="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] bg-primary text-on-primary text-[0.6rem] font-bold rounded-full flex items-center justify-center px-1"><?= $userNotifCount > 9 ? '9+' : $userNotifCount ?></span>
             </button>
             <?php else: ?>
-            <button onclick="toggleUserNotifications()" class="relative w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant" title="Notifikasi Anda">
+            <button onclick="toggleUserNotifications()" class="relative w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant" title="Notifikasi Anda" aria-label="Notifikasi Anda">
                 <span class="material-symbols-outlined">mail</span>
             </button>
             <?php endif; ?>
@@ -222,9 +201,9 @@ unset($section);
                 </div>
             </div>
 
-            <?php if ($notifCount > 0): ?>
+            <?php if ($lowStockCount > 0 || (isAdmin() && $abandonedCount > 0)): ?>
             <!-- System Notifications -->
-            <button onclick="document.getElementById('notif-menu').classList.toggle('hidden')" class="relative w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant">
+            <button aria-label="Notifikasi toko" onclick="document.getElementById('notif-menu').classList.toggle('hidden')" class="relative w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant">
                 <span class="material-symbols-outlined" data-icon="notifications">notifications</span>
                 <span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full border border-surface"></span>
             </button>
@@ -245,7 +224,7 @@ unset($section);
                         </div>
                     </a>
                     <?php endif; ?>
-                    <?php if ($abandonedCount > 0): ?>
+                    <?php if (isAdmin() && $abandonedCount > 0): ?>
                     <a href="<?= BASE_URL ?>/pengaturan.php?tab=abandoned" class="block p-3 hover:bg-surface-container-lowest/50 transition-colors">
                         <div class="flex items-start gap-3">
                             <span class="material-symbols-outlined text-error">inventory_2</span>
@@ -261,12 +240,12 @@ unset($section);
             <?php endif; ?>
 
             <!-- User Avatar & Info -->
-            <div class="hidden md:flex flex-col items-end mr-2">
+            <div class="sk-identity">
                 <span class="text-sm font-bold text-on-surface leading-tight"><?= htmlspecialchars($user['full_name'] ?? 'User') ?></span>
                 <span class="text-[0.7rem] font-medium text-on-surface-variant uppercase tracking-wider"><?= getRoleLabel($role) ?></span>
             </div>
             <div class="h-9 w-9 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold shadow-inner flex-shrink-0">
-                <?= $initials ?>
+                <?= htmlspecialchars($initials) ?>
             </div>
         </div>
     </div>
@@ -353,7 +332,7 @@ document.addEventListener('click', (e) => {
 });
 
 // ── WA Gateway Status Polling ─────────────────────────────────────────────────
-if (typeof WA_GATEWAY_ENABLED !== 'undefined' && WA_GATEWAY_ENABLED) {
+if (document.getElementById('wa-status-indicator')) {
     const waStatusMap = {
         connected:     { dotClass: 'wa-dot--connected',     label: 'WA', title: 'WhatsApp: Terhubung' },
         reconnecting:  { dotClass: 'wa-dot--reconnecting',  label: 'WA', title: 'WhatsApp: Menghubungkan ulang...' },

@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@font-face{font-family:Inter;src:url('./inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Material Symbols Outlined';src:url('./symbols.woff2') format('woff2');font-weight:100 700;font-display:block}
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-style:normal;font-weight:normal;font-size:24px;display:inline-block;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;direction:ltr;word-wrap:normal;font-feature-settings:'liga';-webkit-font-smoothing:antialiased}
+:where(a,button,input,textarea,select,[tabindex]):focus-visible{outline:3px solid #075dc0!important;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

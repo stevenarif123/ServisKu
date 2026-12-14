@@ -11,7 +11,6 @@
 
     // ── Config ────────────────────────────────────────────────────────────────
     const CONFIG = window.WA_INBOX_CONFIG || {};
-    const BASE_URL = (typeof window.BASE_URL !== 'undefined') ? window.BASE_URL : '';
     const CHATS_API_URL = BASE_URL + '/api/wa-chats.php';
     const MESSAGES_API_URL = BASE_URL + '/api/wa-messages.php';
     const SEND_API_URL = CONFIG.sendApiUrl || (BASE_URL + '/api/wa-send.php');
@@ -64,7 +63,7 @@
     document.addEventListener('DOMContentLoaded', init);
 
     function init() {
-        if (!CONFIG.gatewayEnabled) return;
+        if (!CONFIG.gatewayEnabled && els.btnSendMessage) els.btnSendMessage.disabled=true;
 
         // Load chat list
         loadChats();
@@ -164,12 +163,12 @@
             ? '<span class="w-5 h-5 rounded-full bg-primary text-on-primary text-[10px] font-bold flex items-center justify-center shrink-0">' + unread + '</span>'
             : '';
 
-        return '<div class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors border-b border-outline-variant/5' + activeClass + '"'
+        return '<button type="button" class="flex w-full text-left items-center gap-3 px-4 py-3 cursor-pointer transition-colors border-b border-outline-variant/5' + activeClass + '"'
             + ' data-chat-id="' + escHtml(chat.chatId) + '"'
             + ' data-chat-name="' + escHtml(chat.name || chat.phone || '') + '"'
             + ' data-chat-phone="' + escHtml(chat.phone || '') + '">'
             + '<div class="w-11 h-11 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-bold text-sm shrink-0">'
-            + initials
+            + escHtml(initials)
             + '</div>'
             + '<div class="flex-1 min-w-0">'
             + '<div class="flex items-center justify-between gap-2">'
@@ -181,7 +180,7 @@
             + unreadBadge
             + '</div>'
             + '</div>'
-            + '</div>';
+            + '</button>';
     }
 
     function showChatListLoading() {
@@ -217,14 +216,15 @@
     // ═══════════════════════════════════════════════════════════════════════════
 
     function selectChat(chatId, name, phone) {
-        activeChat = { chatId: chatId, name: name, phone: phone };
+        activeChat = { chatId, name, phone, rows:[], older:null };
+        if (els.replyInput) els.replyInput.value='';
 
         // Update header
         if (els.convName) els.convName.textContent = name || phone || '-';
         if (els.convPhone) els.convPhone.textContent = phone ? formatPhoneDisplay(phone) : '-';
         if (els.convAvatar) {
             var initials = getInitials(name || phone || '?');
-            els.convAvatar.innerHTML = '<span class="text-sm font-bold">' + initials + '</span>';
+            els.convAvatar.innerHTML = '<span class="text-sm font-bold">' + escHtml(initials) + '</span>';
         }
 
         // Show conversation view, hide placeholder
@@ -257,20 +257,39 @@
         });
     }
 
-    async function loadMessages(chatId) {
-        showMessagesLoading();
-
+    async function loadMessages(chatId, mode='first') {
+        const chat=activeChat;
+        if (!chat || chat.loading || chat.chatId!==chatId) return;
+        chat.loading=true;
+        if (mode==='first') showMessagesLoading();
+        const area=els.messagesArea;
+        const follow=mode==='first'||area.scrollHeight-area.scrollTop-area.clientHeight<40;
         try {
-            var res = await api(MESSAGES_API_URL, { params: { chatId: chatId, limit: 50 } });
-
-            if (res.success && res.data) {
-                var messages = res.data.messages || [];
-                renderMessages(messages);
-            } else {
-                renderMessages([]);
+            const params={chatId};
+            if (mode==='older') params.before=chat.older;
+            const result=await api(MESSAGES_API_URL,{params});
+            if (chat!==activeChat || !result.success) return;
+            const previous=area.scrollHeight;
+            const {messages,before}=result.data;
+            const entries=new Map(chat.rows.map(m=>[m.id,m]));
+            for (const m of messages) entries.set(m.id,m);
+            if (mode!=='poll' || !chat.rows.length) chat.older=before;
+            chat.rows=[...entries.values()].sort((a,b)=>a.timestamp-b.timestamp||a.id-b.id);
+            renderMessages(chat.rows);
+            if (mode==='older') area.scrollTop+=area.scrollHeight-previous;
+            else if (follow) scrollMessagesToBottom();
+            const ids=messages.filter(m=>!m.fromMe).map(m=>m.id);
+            if (ids.length && !document.hidden) {
+                const marked=await api(MESSAGES_API_URL,{method:'POST',body:{chatId,ids}});
+                if (marked.success && chat===activeChat) {
+                    const list=await api(CHATS_API_URL,{params:{search:els.chatSearchInput?.value||''}});
+                    if (list.success) renderChatList(list.data.chats);
+                }
             }
-        } catch (err) {
-            renderMessages([]);
+        } finally {
+            chat.loading=false;
+            const older=els.messagesContainer.querySelector('[data-older]');
+            if (chat===activeChat && older) older.disabled=false;
         }
     }
 
@@ -291,8 +310,15 @@
         }
         els.messagesContainer.innerHTML = html;
 
-        // Scroll to bottom
-        scrollMessagesToBottom();
+        if (activeChat.older) {
+            const button=document.createElement('button');
+            button.textContent='Muat pesan sebelumnya';
+            button.className='text-primary font-bold p-3';
+            button.dataset.older='1';
+            button.disabled=activeChat.loading;
+            button.onclick=()=>loadMessages(activeChat.chatId,'older');
+            els.messagesContainer.prepend(button);
+        }
     }
 
     function buildMessageBubbleHtml(msg) {
@@ -301,6 +327,8 @@
         var time = msg.timestamp ? formatMessageTime(msg.timestamp) : '';
 
         if (isOutgoing) {
+            const labels={queued:'Mengantre',uncertain:'Belum terkonfirmasi',dispatching:'Menunggu',sending:'Dalam proses',sent:'Dikirim',delivered:'Diterima',failed:'Gagal',pending:'Menunggu petugas',manual:'Manual',cancelled:'Dibatalkan'};
+            time+=' · '+(labels[msg.status]||'Periksa status');
             // Outgoing: right-aligned, primary bg
             return '<div class="flex justify-end">'
                 + '<div class="max-w-[75%] md:max-w-[60%]">'
@@ -347,86 +375,17 @@
     }
 
     async function handleSendMessage() {
-        if (!activeChat) return;
-
-        var message = els.replyInput ? els.replyInput.value.trim() : '';
+        if(!activeChat || !CONFIG.gatewayEnabled || els.btnSendMessage.disabled) return;
+        const chat=activeChat, message=els.replyInput.value.trim();
         if (!message) return;
-
-        var phone = activeChat.phone;
-        if (!phone) return;
-
-        // Disable send button
-        if (els.btnSendMessage) els.btnSendMessage.disabled = true;
-
-        // Clear input immediately
-        if (els.replyInput) {
-            els.replyInput.value = '';
+        await submitTransaction('wa:'+chat.phone,SEND_API_URL,{phone:chat.phone,message},[els.btnSendMessage],async()=>{
+            if (chat!==activeChat) return;
+            els.replyInput.value='';
             resetTextareaHeight();
-        }
-
-        // Optimistically append message to conversation
-        appendOptimisticMessage(message);
-
-        try {
-            var res = await api(SEND_API_URL, {
-                method: 'POST',
-                body: { phone: phone, message: message },
-            });
-
-            if (!res.success) {
-                if (typeof toast !== 'undefined') {
-                    toast.error(res.message || 'Gagal mengirim pesan');
-                }
-                // Mark last optimistic message as failed
-                markLastMessageFailed();
-            }
-        } catch (err) {
-            if (typeof toast !== 'undefined') {
-                toast.error('Gagal mengirim pesan: ' + err.message);
-            }
-            markLastMessageFailed();
-        }
-
-        // Re-enable send button
-        if (els.btnSendMessage) els.btnSendMessage.disabled = false;
+            await loadMessages(chat.chatId,'poll');
+            scrollMessagesToBottom();
+        });
     }
-
-    function appendOptimisticMessage(message) {
-        if (!els.messagesContainer) return;
-
-        var time = formatMessageTime(Math.floor(Date.now() / 1000));
-        var html = '<div class="flex justify-end" data-optimistic="true">'
-            + '<div class="max-w-[75%] md:max-w-[60%]">'
-            + '<div class="bg-primary-container text-on-primary-container px-4 py-2.5 rounded-2xl rounded-tr-sm shadow-sm">'
-            + '<p class="text-sm whitespace-pre-wrap break-words">' + escHtml(message) + '</p>'
-            + '</div>'
-            + '<p class="text-[10px] text-on-surface-variant mt-1 text-right">' + time + '</p>'
-            + '</div>'
-            + '</div>';
-
-        els.messagesContainer.insertAdjacentHTML('beforeend', html);
-        scrollMessagesToBottom();
-    }
-
-    function markLastMessageFailed() {
-        if (!els.messagesContainer) return;
-        var optimistic = els.messagesContainer.querySelectorAll('[data-optimistic="true"]');
-        if (optimistic.length > 0) {
-            var last = optimistic[optimistic.length - 1];
-            var bubble = last.querySelector('.bg-primary-container');
-            if (bubble) {
-                bubble.classList.add('opacity-50');
-                var timeEl = last.querySelector('.text-\\[10px\\]');
-                if (timeEl) {
-                    timeEl.innerHTML += ' <span class="text-error font-bold">• Gagal</span>';
-                }
-            }
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Auto-resize Textarea
-    // ═══════════════════════════════════════════════════════════════════════════
 
     function handleTextareaAutoResize() {
         var textarea = els.replyInput;
@@ -468,6 +427,8 @@
 
     function handleBackToList() {
         isMobileConversationOpen = false;
+        stopMessagePolling();
+        activeChat=null;
 
         // Show chat list, hide conversation
         if (els.chatListPanel) els.chatListPanel.classList.remove('hidden');
@@ -494,23 +455,8 @@
     }
 
     async function pollMessages() {
-        if (!activeChat) return;
-
-        try {
-            var res = await api(MESSAGES_API_URL, { params: { chatId: activeChat.chatId, limit: 50 } });
-
-            if (res.success && res.data) {
-                var messages = res.data.messages || [];
-                renderMessages(messages);
-            }
-        } catch (err) {
-            // Silent fail on polling
-        }
+        if (activeChat && !document.hidden) await loadMessages(activeChat.chatId,'poll');
     }
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Attach Media (Placeholder)
-    // ═══════════════════════════════════════════════════════════════════════════
 
     function handleAttachMedia() {
         alert('Fitur upload media akan segera tersedia');

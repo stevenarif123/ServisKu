@@ -218,59 +218,21 @@ include BASE_PATH . '/templates/sidebar.php';
 }
 </style>
 
-<div class="p-6 lg:p-12 w-full max-w-7xl mx-auto min-h-[calc(100vh-64px)] overflow-x-hidden">
-    <!-- Header -->
-    <header class="mb-10">
-        <div class="flex flex-col md:flex-row md:justify-between md:items-end gap-6 mb-8">
-            <div>
-                <h2 class="text-3xl font-bold tracking-tight text-on-surface flex items-center gap-3">
-                    <span class="material-symbols-outlined text-primary text-4xl" data-icon="add_box">add_box</span>
-                    Form Penerimaan Servis
-                </h2>
-                <p class="text-on-surface-variant font-medium text-sm mt-2">Isi langkah demi langkah untuk mendaftarkan perangkat masuk dengan detail awal dan dokumentasi.</p>
-            </div>
-            <div class="flex items-center gap-3 md:gap-4 md:text-right">
-                <a href="<?= BASE_URL ?>/index.php" class="px-5 py-2.5 rounded-xl border border-outline-variant/30 text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-semibold text-sm flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">arrow_back</span> Batal
-                </a>
-            </div>
-        </div>
-
-        <!-- Wizard Steps Indicator -->
-        <div class="wizard-steps flex items-center bg-surface-container-low/50 border border-outline-variant/20 rounded-2xl p-4 md:p-6 overflow-x-auto shadow-sm" id="wizard-steps">
-            <div class="wizard-step active" data-step="1">
-                <div class="step-num">1</div>
-                <div class="step-label">Pelanggan</div>
-            </div>
-            <div class="wizard-connector" id="conn-1"></div>
-            <div class="wizard-step" data-step="2">
-                <div class="step-num">2</div>
-                <div class="step-label">Perangkat</div>
-            </div>
-            <div class="wizard-connector" id="conn-2"></div>
-            <div class="wizard-step" data-step="3">
-                <div class="step-num">3</div>
-                <div class="step-label">Checklist</div>
-            </div>
-            <div class="wizard-connector" id="conn-3"></div>
-            <div class="wizard-step" data-step="4">
-                <div class="step-num">4</div>
-                <div class="step-label">Foto</div>
-            </div>
-            <div class="wizard-connector" id="conn-4"></div>
-            <div class="wizard-step" data-step="5">
-                <div class="step-num">5</div>
-                <div class="step-label">Keluhan</div>
-            </div>
-            <div class="wizard-connector" id="conn-5"></div>
-            <div class="wizard-step" data-step="6">
-                <div class="step-num">6</div>
-                <div class="step-label">TTD</div>
-            </div>
-        </div>
+<div class="sk-page sk-intake">
+    <header class="sk-head">
+        <h1>Terima servis</h1>
+        <a class="sk-link" href="<?= BASE_URL ?>/index.php">Kembali ke beranda</a>
     </header>
-
-    <div class="bg-surface-container-lowest rounded-2xl p-6 md:p-10 border border-outline-variant/20 shadow-lg shadow-outline-variant/5">
+    <ol id="wizard-steps" class="sk-progress" aria-label="Tahap penerimaan">
+        <?php foreach (['Pelanggan & unit','Kondisi','Foto & keluhan','Konfirmasi'] as $i=>$label): ?>
+            <li <?= $i===0?'aria-current="step"':'' ?>><b><?= $i+1 ?></b> <?= $label ?></li>
+        <?php endforeach ?>
+    </ol>
+        <div id="draft-strip" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0;font-size:13px">
+            <span id="draft-status" role="status">Draf disimpan di tab ini. PIN dan tanda tangan tidak disimpan di browser.</span>
+            <button type="button" class="text-primary font-bold" id="discard-draft">Mulai ulang</button>
+        </div>
+    <div class="sk-fields sk-panel">
         <!-- ── STEP 1: Data Pelanggan ────────────────────────────────── -->
         <div class="step-panel active space-y-6" id="step-1">
             <div class="mb-8">
@@ -279,7 +241,7 @@ include BASE_PATH . '/templates/sidebar.php';
             </div>
 
             <div class="form-group mb-6">
-                <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Cari Pelanggan <span class="text-error">*</span></label>
+                <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Cari pelanggan lama</label>
                 <div class="autocomplete-wrapper relative">
                     <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                         <span class="material-symbols-outlined text-on-surface-variant/50 text-[18px]">search</span>
@@ -294,6 +256,7 @@ include BASE_PATH . '/templates/sidebar.php';
             <!-- Form Pelanggan Baru / Edit -->
             <div id="customer-form-area" class="bg-surface-container-low/30 p-6 rounded-xl border border-outline-variant/10">
                 <div class="flex items-center gap-4 mb-6">
+                    <div id="matching-customers" aria-live="polite"></div>
                     <span id="customer-form-label" class="text-primary font-bold text-sm tracking-tight">— Isi data pelanggan baru —</span>
                     <hr class="flex-1 border-t border-outline-variant/20">
                 </div>
@@ -338,15 +301,11 @@ include BASE_PATH . '/templates/sidebar.php';
                 </div>
             </div>
 
-            <div class="flex justify-end pt-8 mt-8 border-t border-outline-variant/20">
-                <button type="button" class="px-8 py-3.5 bg-gradient-to-r from-primary to-primary-dim text-on-primary rounded-xl font-bold tracking-wide shadow-lg shadow-primary/20 hover:-translate-y-0.5 active:scale-95 transition-all flex items-center gap-2" onclick="goStep(2)" id="btn-step-1-next">
-                    Selanjutnya <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-                </button>
-            </div>
+            <div id="previous-devices"></div>
         </div>
 
         <!-- ── STEP 2: Data Perangkat ────────────────────────────────── -->
-        <div class="step-panel space-y-6" id="step-2">
+        <div class="step-panel active space-y-6" id="step-2">
             <div class="mb-8">
                 <h3 class="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">devices</span> Data Perangkat</h3>
                 <hr class="mt-4 border-surface-container-highest">
@@ -355,7 +314,7 @@ include BASE_PATH . '/templates/sidebar.php';
             <div class="form-group mb-8">
                 <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-3">Kategori Perangkat <span class="text-error">*</span></label>
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3 bg-surface-container-lowest p-1 rounded-xl border border-outline-variant/20 shadow-sm" id="device-type-btns">
-                    <?php foreach (['laptop'=>'💻 Laptop','hp'=>'📱 Smartphone','tablet'=>'📲 Tablet','lainnya'=>'🔌 Lainnya'] as $val=>$label): ?>
+                    <?php foreach (['laptop'=>'Laptop','hp'=>'Smartphone','tablet'=>'Tablet','lainnya'=>'Lainnya'] as $val=>$label): ?>
                     <button type="button" class="py-3 px-2 rounded-lg border-2 border-transparent text-sm font-semibold text-on-surface-variant hover:bg-surface-container transition-all text-center focus:outline-none device-type-btn" data-value="<?= $val ?>"
                             onclick="selectDeviceType('<?= $val ?>')">
                         <?= $label ?>
@@ -368,7 +327,7 @@ include BASE_PATH . '/templates/sidebar.php';
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                 <div class="space-y-1">
-                    <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2" for="device-brand">Merk <span class="text-error">*</span></label>
+                    <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2" for="device-brand">Merek <span class="text-error">*</span></label>
                     <input type="text" id="device-brand" class="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 p-3 text-on-surface outline-none transition-all focus:border-primary" placeholder="Contoh: ASUS, iPhone, Samsung">
                 </div>
                 <div class="space-y-1">
@@ -379,12 +338,12 @@ include BASE_PATH . '/templates/sidebar.php';
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                 <div class="space-y-1">
-                    <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2" for="serial-number">Serial Number / IMEI</label>
+                    <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2" for="serial-number">Nomor seri atau IMEI</label>
                     <input type="text" id="serial-number" class="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 p-3 text-on-surface outline-none transition-all focus:border-primary font-mono tracking-tight" placeholder="Opsional namun direkomendasikan">
                 </div>
                 <div class="space-y-1">
-                    <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2" for="device-password">Password / PIN Layar</label>
-                    <input type="text" id="device-password" class="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 p-3 text-on-surface outline-none transition-all focus:border-primary" placeholder="Agar teknisi bisa testing">
+                    <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2" for="device-password">Sandi atau PIN layar</label>
+                    <input type="text" id="device-password" class="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 p-3 text-on-surface outline-none transition-all focus:border-primary" placeholder="Jika diperlukan untuk pengujian">
                 </div>
             </div>
 
@@ -400,9 +359,9 @@ include BASE_PATH . '/templates/sidebar.php';
                         </select>
                     </div>
                     <div class="space-y-1">
-                        <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2" for="technician-select">Teknisi (Assign Awal)</label>
+                        <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2" for="technician-select">Teknisi</label>
                         <select id="technician-select" class="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 p-3 text-on-surface outline-none transition-all focus:border-primary">
-                            <option value="">— Biarkan Kosong (Unassigned) —</option>
+                            <option value="">Belum ditugaskan</option>
                             <?php foreach ($technicians as $t): ?>
                             <option value="<?= $t['id'] ?>"><?= htmlspecialchars($t['full_name']) ?></option>
                             <?php endforeach; ?>
@@ -411,10 +370,9 @@ include BASE_PATH . '/templates/sidebar.php';
                 </div>
             </div>
 
-            <div class="flex justify-between items-center pt-8 mt-8 border-t border-outline-variant/20">
-                <button type="button" class="px-6 py-3 border border-outline-variant/30 text-on-surface-variant rounded-xl font-semibold text-sm hover:bg-surface-container transition-colors shadow-sm" onclick="goStep(1)">← Kembali</button>
+            <div class="flex justify-end items-center pt-8 mt-8 border-t border-outline-variant/20">
                 <button type="button" class="px-8 py-3.5 bg-gradient-to-r from-primary to-primary-dim text-on-primary rounded-xl font-bold tracking-wide shadow-lg shadow-primary/20 hover:-translate-y-0.5 active:scale-95 transition-all flex items-center gap-2" onclick="goStep(3)" id="btn-step-2-next">
-                    Selanjutnya <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                    Periksa kondisi <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
                 </button>
             </div>
         </div>
@@ -422,7 +380,7 @@ include BASE_PATH . '/templates/sidebar.php';
         <!-- ── STEP 3: Checklist Kondisi ────────────────────────────── -->
         <div class="step-panel space-y-6" id="step-3">
             <div class="mb-4">
-                <h3 class="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">fact_check</span> Checklist Fisik Dasar</h3>
+                <h3 class="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">fact_check</span> Kondisi awal perangkat</h3>
                 <p class="text-on-surface-variant text-sm mt-3 leading-relaxed">Pemeriksaan komponen kunci di depan pelanggan sebelum servis dimulai.</p>
                 <hr class="mt-4 border-surface-container-highest">
             </div>
@@ -439,7 +397,7 @@ include BASE_PATH . '/templates/sidebar.php';
             <div class="flex justify-between items-center pt-8 mt-8 border-t border-outline-variant/20">
                 <button type="button" class="px-6 py-3 border border-outline-variant/30 text-on-surface-variant rounded-xl font-semibold text-sm hover:bg-surface-container transition-colors shadow-sm" onclick="goStep(2)">← Kembali</button>
                 <button type="button" class="px-8 py-3.5 bg-gradient-to-r from-primary to-primary-dim text-on-primary rounded-xl font-bold tracking-wide shadow-lg shadow-primary/20 hover:-translate-y-0.5 active:scale-95 transition-all flex items-center gap-2" onclick="goStep(4)">
-                    Selanjutnya <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                    Foto & keluhan <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
                 </button>
             </div>
         </div>
@@ -454,12 +412,16 @@ include BASE_PATH . '/templates/sidebar.php';
 
             <input type="file" id="photo-file-input" accept="image/*" multiple style="display:none;" onchange="handlePhotoFiles(this.files)">
 
-            <div class="border-2 border-dashed border-outline-variant/40 rounded-2xl p-10 md:p-16 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-all bg-surface-container-lowest" onclick="document.getElementById('photo-file-input').click()">
+            <button type="button" class="w-full border-2 border-dashed border-outline-variant/40 rounded-2xl p-10 md:p-16 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-all bg-surface-container-lowest" onclick="document.getElementById('photo-file-input').click()">
                 <span class="material-symbols-outlined text-5xl text-outline-variant mb-4">photo_camera</span>
-                <h4 class="text-on-surface font-bold text-lg mb-2">Klik atau ambil dari kamera</h4>
+                <h4 class="text-on-surface font-bold text-lg mb-2">Pilih foto dari perangkat</h4>
                 <p class="text-on-surface-variant text-sm">JPG, PNG, WEBP (Max 5MB/foto)</p>
-            </div>
+            </button>
+            <input type="file" id="camera-input" accept="image/*" capture="environment" hidden onchange="handlePhotoFiles(this.files)">
+            <button type="button" class="my-3 px-4 py-3 rounded-xl bg-primary text-on-primary font-bold" onclick="document.getElementById('camera-input').click()">Ambil foto kamera</button>
 
+            <p id="upload-result" role="status" style="margin-top:12px"></p>
+            <div id="photo-failures" aria-live="polite"></div>
             <div id="photos-preview" class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6"></div>
 
             <div id="upload-progress" class="hidden mt-6 bg-surface-container-lowest border border-outline-variant/10 p-4 rounded-xl shadow-sm">
@@ -471,18 +433,12 @@ include BASE_PATH . '/templates/sidebar.php';
                 </div>
             </div>
 
-            <div class="flex justify-between items-center pt-8 mt-8 border-t border-outline-variant/20">
-                <button type="button" class="px-6 py-3 border border-outline-variant/30 text-on-surface-variant rounded-xl font-semibold text-sm hover:bg-surface-container transition-colors shadow-sm" onclick="goStep(3)">← Kembali</button>
-                <button type="button" class="px-8 py-3.5 bg-gradient-to-r from-primary to-primary-dim text-on-primary rounded-xl font-bold tracking-wide shadow-lg shadow-primary/20 hover:-translate-y-0.5 active:scale-95 transition-all flex items-center gap-2" onclick="goStep(5)">
-                    Selanjutnya <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-                </button>
-            </div>
         </div>
 
-        <!-- ── STEP 5: Keluhan & Diagnosa ───────────────────────────── -->
+        <!-- ── STEP 5: Keluhan & Diagnosis ───────────────────────────── -->
         <div class="step-panel space-y-6" id="step-5">
             <div class="mb-8">
-                <h3 class="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">assignment_add</span> Keluhan & Diagnosa</h3>
+                <h3 class="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">assignment_add</span> Keluhan & diagnosis</h3>
                 <hr class="mt-4 border-surface-container-highest">
             </div>
 
@@ -510,9 +466,9 @@ include BASE_PATH . '/templates/sidebar.php';
             </div>
 
             <div class="flex justify-between items-center pt-8 mt-8 border-t border-outline-variant/20">
-                <button type="button" class="px-6 py-3 border border-outline-variant/30 text-on-surface-variant rounded-xl font-semibold text-sm hover:bg-surface-container transition-colors shadow-sm" onclick="goStep(4)">← Kembali</button>
+                <button type="button" class="px-6 py-3 border border-outline-variant/30 text-on-surface-variant rounded-xl font-semibold text-sm hover:bg-surface-container transition-colors shadow-sm" onclick="goStep(3)">← Kembali</button>
                 <button type="button" class="px-8 py-3.5 bg-gradient-to-r from-primary to-primary-dim text-on-primary rounded-xl font-bold tracking-wide shadow-lg shadow-primary/20 hover:-translate-y-0.5 active:scale-95 transition-all flex items-center gap-2" onclick="goStep(6)" id="btn-step-5-next">
-                    Selanjutnya <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                    Periksa data <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
                 </button>
             </div>
         </div>
@@ -523,23 +479,24 @@ include BASE_PATH . '/templates/sidebar.php';
                 <h3 class="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">draw</span> Persetujuan Akhir</h3>
                 <hr class="mt-4 border-surface-container-highest">
             </div>
+            <div class="sk-review" id="intake-review"></div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <!-- T&C Box -->
                 <div>
                     <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-3">Syarat & Ketentuan Servis</label>
-                    <div class="bg-surface-container-low/50 border border-outline-variant/20 rounded-xl p-5 text-sm text-on-surface-variant/90 h-[220px] overflow-y-auto leading-relaxed whitespace-pre-line shadow-inner" id="tc-text-box"><?= htmlspecialchars($tcText) ?></div>
+                    <div class="bg-surface-container-low/50 border border-outline-variant/20 rounded-xl p-5 text-sm text-on-surface-variant/90 h-[220px] overflow-y-auto leading-relaxed whitespace-pre-line shadow-inner" tabindex="0" role="region" aria-label="Syarat dan ketentuan" id="tc-text-box"><?= htmlspecialchars($tcText) ?></div>
                     <label class="flex items-center gap-4 mt-6 p-4 border border-primary/30 bg-primary/5 rounded-xl cursor-pointer hover:bg-primary/10 transition-colors">
                         <input type="checkbox" id="tc-agreed" onchange="toggleSaveBtn()" class="w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary">
-                        <span class="font-bold text-primary text-sm flex-1">Saya dan Pelanggan mengkonfirmasi T&C ini.</span>
+                        <span class="font-bold text-primary text-sm flex-1">Pelanggan menyetujui syarat dan ketentuan ini.</span>
                     </label>
                 </div>
 
                 <!-- Signature -->
                 <div>
                     <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-3">Tanda Tangan Pelanggan <span class="text-error">*</span></label>
-                    <div class="bg-surface-container-lowest border-2 border-dashed border-outline-variant/40 rounded-xl w-full relative overflow-hidden group shadow-sm">
-                        <canvas id="signature-canvas" class="w-full h-[220px] cursor-crosshair bg-transparent relative z-10" width="600" height="220"></canvas>
+                    <div id="sig-wrapper" class="bg-surface-container-lowest border-2 border-dashed border-outline-variant/40 rounded-xl w-full relative overflow-hidden group shadow-sm">
+                        <canvas id="signature-canvas" aria-label="Tanda tangan pelanggan" class="w-full h-[220px] cursor-crosshair bg-transparent relative z-10" width="600" height="220"></canvas>
                         <div class="absolute inset-0 flex flex-col items-center justify-center text-outline-variant/30 pointer-events-none z-0" id="sig-placeholder">
                             <span class="material-symbols-outlined text-6xl mb-2">stylus</span>
                             <span class="font-bold uppercase tracking-widest text-sm">Tanda Tangan Di Sini</span>
@@ -555,7 +512,7 @@ include BASE_PATH . '/templates/sidebar.php';
             <div class="flex justify-between items-center pt-8 mt-8 border-t border-outline-variant/20">
                 <button type="button" class="px-6 py-3 border border-outline-variant/30 text-on-surface-variant rounded-xl font-semibold text-sm hover:bg-surface-container transition-colors shadow-sm" onclick="goStep(5)">← Kembali</button>
                 <button type="button" class="px-10 py-4 bg-gradient-to-r from-status-success to-[#1ba160] text-white rounded-xl font-bold tracking-wide shadow-xl shadow-status-success/30 hover:scale-[1.02] active:scale-95 transition-all text-sm uppercase flex items-center gap-3 disabled:opacity-50 disabled:grayscale disabled:pointer-events-none" id="btn-simpan" onclick="submitService()" disabled>
-                    <span class="material-symbols-outlined text-lg">save</span> Simpan Form Servis
+                    <span class="material-symbols-outlined text-lg">save</span> Terbitkan tiket
                 </button>
             </div>
         </div>
@@ -569,7 +526,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <h2 class="text-3xl font-extrabold text-on-surface mb-2">Servis Diterima!</h2>
                 <div class="text-2xl font-mono text-primary bg-primary/10 px-6 py-2 rounded-xl mb-6 shadow-sm border border-primary/20" id="success-service-num">SRV-XXX</div>
                 <p class="text-on-surface-variant font-medium max-w-md mx-auto mb-10 leading-relaxed text-sm">
-                    Perangkat berhasil dicatat dalam antrian bengkel. Harap konfirmasi pelanggan dengan mencetak nota atau mengirimkan resi via WhatsApp.
+                    Tiket masuk antrean bengkel. Cetak nota atau kirim konfirmasi kepada pelanggan.
                 </p>
 
                 <div class="flex flex-wrap justify-center gap-4">
@@ -577,7 +534,7 @@ include BASE_PATH . '/templates/sidebar.php';
                         <span class="material-symbols-outlined">print</span> Cetak Termal / A4
                     </a>
                     <a id="btn-upload-photo-mobile" href="<?= BASE_URL ?>/upload-foto.php" class="px-6 py-3.5 bg-primary/10 text-primary rounded-xl font-bold hover:bg-primary/20 transition-colors shadow-sm flex items-center gap-2 border border-primary/20">
-                        <span class="material-symbols-outlined">add_a_photo</span> Upload Foto dari HP
+                        <span class="material-symbols-outlined">add_a_photo</span> Unggah foto dari HP
                     </a>
                     <a id="btn-send-wa" href="#" target="_blank" class="px-6 py-3.5 bg-[#25D366] text-white rounded-xl font-bold hover:bg-[#128C7E] transition-colors shadow-lg flex items-center gap-2 shadow-[#25D366]/20">
                         <span class="material-symbols-outlined">send_to_mobile</span> Konfirmasi WhatsApp
@@ -586,7 +543,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <div class="flex gap-6 mt-10">
                     <a href="<?= BASE_URL ?>/input-servis.php" class="text-primary hover:underline font-bold text-sm tracking-wide">Terima Servis Lagi</a>
                     <span class="text-outline-variant/30">|</span>
-                    <a href="<?= BASE_URL ?>/workshop.php" class="text-on-surface-variant hover:text-on-surface font-bold text-sm tracking-wide transition-colors">Buka Workshop Board</a>
+                    <a href="<?= BASE_URL ?>/workshop.php" class="text-on-surface-variant hover:text-on-surface font-bold text-sm tracking-wide transition-colors" id="btn-open-ticket">Buka tiket di Workshop</a>
                 </div>
             </div>
         </div>
@@ -594,7 +551,7 @@ include BASE_PATH . '/templates/sidebar.php';
 </div>
 
 <!-- Fullscreen Signature Modal -->
-<div class="fixed inset-0 z-[999] bg-inverse-surface/40 backdrop-blur-sm flex items-center justify-center p-4 md:p-8 transition-opacity duration-300 opacity-0 pointer-events-none" id="fullscreen-sig-modal">
+<div class="modal-backdrop fixed inset-0 z-[999] bg-inverse-surface/40 backdrop-blur-sm flex items-center justify-center p-4 md:p-8 transition-opacity duration-300 opacity-0 pointer-events-none" id="fullscreen-sig-modal">
     <div class="bg-surface-container-lowest rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col transform scale-95 transition-transform duration-300 relative overflow-hidden" id="fullscreen-sig-content">
         <div class="p-5 md:p-6 border-b border-outline-variant/20 flex justify-between items-center bg-surface-container-low/50">
             <h3 class="text-xl font-bold text-on-surface flex items-center gap-2">
@@ -607,7 +564,7 @@ include BASE_PATH . '/templates/sidebar.php';
         </div>
         <div class="p-6 md:p-8 bg-surface-container-lowest overflow-hidden flex-1 relative">
             <div class="relative w-full h-[300px] md:h-[400px] border-2 border-dashed border-outline-variant/40 rounded-2xl bg-surface-container-lowest overflow-hidden shadow-sm flex group justify-center items-center" id="sig-wrapper-fs">
-                <canvas id="signature-canvas-fs" class="absolute inset-0 w-full h-full cursor-crosshair bg-transparent z-10 touch-none"></canvas>
+                <canvas id="signature-canvas-fs" aria-label="Tanda tangan layar penuh" class="absolute inset-0 w-full h-full cursor-crosshair bg-transparent z-10 touch-none"></canvas>
                 <div class="absolute inset-0 flex flex-col items-center justify-center text-outline-variant/30 pointer-events-none z-0 transition-opacity group-hover:opacity-100" id="sig-placeholder-fs">
                     <span class="material-symbols-outlined text-[80px] mb-4">stylus</span>
                     <span class="font-bold uppercase tracking-widest text-lg">Tanda Tangan Di Sini</span>
@@ -631,7 +588,8 @@ include BASE_PATH . '/templates/sidebar.php';
 </style>
 
 <?php
-$extraScripts = ['/assets/js/service-form.js'];
-$inlineScript = "const TC_TEXT = " . json_encode($tcText) . ";";
+$extraScripts = ['/assets/js/service-form.js?v='.filemtime(BASE_PATH.'/assets/js/service-form.js')];
+$inlineScript = 'const INTAKE = '.json_encode(['terms'=>hash('sha256',$tcText),'draft'=>bin2hex(random_bytes(16)),
+    'key'=>'servisku:intake:'.hash('sha256',session_id().':'.currentUser()['id'])]).';';
 include BASE_PATH . '/templates/footer.php';
 ?>

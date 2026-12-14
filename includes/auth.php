@@ -77,6 +77,15 @@ function currentRole(): string {
  * Gunakan di awal setiap halaman yang butuh autentikasi
  */
 function requireAuth(): void {
+    if (isLoggedIn()) {
+        require_once __DIR__ . '/db.php';
+        require_once __DIR__ . '/request-policy.php';
+        $active = db_one(
+            'SELECT id, is_active, role, must_change_password FROM users WHERE id = ?',
+            [(int)$_SESSION['user_id']]
+        );
+        ServisKuPolicy::refreshSession($_SESSION, $active);
+    }
     if (!isLoggedIn()) {
         $redirect = urlencode($_SERVER['REQUEST_URI'] ?? '');
         header("Location: " . BASE_URL . "/login.php?redirect={$redirect}");
@@ -87,14 +96,11 @@ function requireAuth(): void {
     if (!empty($_SESSION['must_change_password'])) {
         $currentUri = $_SERVER['REQUEST_URI'] ?? '';
         // Izinkan akses ke API change_password dan halaman pengaturan
-        $allowedPaths = ['/api/users.php', '/pengaturan.php'];
-        $isAllowed = false;
-        foreach ($allowedPaths as $path) {
-            if (str_contains($currentUri, $path)) {
-                $isAllowed = true;
-                break;
-            }
-        }
+        $isAllowed = ServisKuPolicy::allowDuringReset(
+            $currentUri,
+            $_SERVER['REQUEST_METHOD'] ?? '',
+            $_GET['action'] ?? null
+        );
         if (!$isAllowed) {
             header("Location: " . BASE_URL . "/pengaturan.php?force_change_password=1");
             exit;

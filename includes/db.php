@@ -5,6 +5,17 @@
 
 require_once __DIR__ . '/config.php';
 
+// Nomor lokal Indonesia disimpan dalam bentuk internasional tanpa tanda tambah.
+function customerPhone(string $value, bool $partial=false): string {
+    if (!preg_match('/^[+0-9 ().-]+$/D',trim($value))) return '';
+    $digits=preg_replace('/[^0-9]/','',$value);
+    if ($digits==='') return '';
+    if (str_starts_with($digits,'00')) $digits=substr($digits,2);
+    elseif (str_starts_with($digits,'0')) $digits=WA_COUNTRY_CODE.substr($digits,1);
+    elseif (!str_starts_with($digits,WA_COUNTRY_CODE) && !str_starts_with(trim($value),'+')) $digits=WA_COUNTRY_CODE.$digits;
+    return $partial || preg_match('/^[1-9][0-9]{8,14}$/D',$digits) ? $digits : '';
+}
+
 /**
  * Singleton PDO connection ke SQLite
  */
@@ -19,8 +30,20 @@ function db(): PDO {
             $pdo->exec('PRAGMA foreign_keys = ON');
             $pdo->exec('PRAGMA synchronous  = NORMAL');
             $pdo->exec('PRAGMA busy_timeout = 5000');
-            db_init($pdo);    // Auto-create schema jika belum ada
-            db_migrate($pdo); // Jalankan migrasi kolom baru
+            // Hanya instalasi kosong menerima migrasi versi baru secara otomatis.
+            // Basis lama memakai tools/servisku/migrate.php setelah uji pemulihan.
+            $fresh = !$pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1")->fetchColumn();
+            db_init($pdo);
+            db_migrate($pdo);
+            $pdo->sqliteCreateFunction('normalized_phone',static fn($value)=>customerPhone((string)$value),1);
+            $pdo->exec("CREATE TEMP VIEW customer_directory AS SELECT c.id,c.name,c.phone,c.email,c.address,c.notes,
+                c.created_at,c.updated_at,normalized_phone(c.phone) AS phone_key,
+                (SELECT COUNT(*) FROM services s WHERE s.customer_id=c.id AND s.deleted_at IS NULL) AS total_services
+                FROM customers c");
+            if ($fresh) {
+                require_once __DIR__ . '/schema-migrations.php';
+                ServisKuSchema::apply($pdo);
+            }
         } catch (PDOException $e) {
             if (APP_DEBUG) {
                 die('<pre style="color:red">DB Error: ' . $e->getMessage() . '</pre>');
@@ -614,7 +637,7 @@ function db_migrate(PDO $pdo): void {
         ['wa_gateway_enabled',  '0',                     'Aktifkan mode WhatsApp Gateway aktif (1=aktif, 0=fallback wa.me)'],
         ['wa_gateway_url',      'http://127.0.0.1:3001', 'Base URL WA Gateway service'],
         ['wa_gateway_token',    '',                      'Token autentikasi untuk WA Gateway API'],
-        ['wa_auto_send',        '1',                     'Kirim pesan WA otomatis saat trigger event (1=ya, 0=tidak)'],
+        ['wa_auto_send',        '0',                     'Kirim pesan WA otomatis saat trigger event (1=ya, 0=tidak)'],
         ['wa_rate_limit_ms',    '3000',                  'Jeda minimum antar pesan WA (milidetik)'],
         ['wa_queue_max_size',   '1000',                  'Maksimum antrian pesan WA'],
     ];
@@ -646,7 +669,7 @@ function db_seed(PDO $pdo): void {
         ['wa_gateway_enabled',         '0',                            'Aktifkan mode WhatsApp Gateway aktif (1=aktif, 0=fallback wa.me)'],
         ['wa_gateway_url',             'http://127.0.0.1:3001',        'Base URL WA Gateway service'],
         ['wa_gateway_token',           '',                             'Token autentikasi untuk WA Gateway API'],
-        ['wa_auto_send',               '1',                            'Kirim pesan WA otomatis saat trigger event (1=ya, 0=tidak)'],
+        ['wa_auto_send',               '0',                            'Kirim pesan WA otomatis saat trigger event (1=ya, 0=tidak)'],
         ['wa_rate_limit_ms',           '3000',                         'Jeda minimum antar pesan WA (milidetik)'],
         ['wa_queue_max_size',          '1000',                         'Maksimum antrian pesan WA'],
     ];

@@ -1,0 +1,27 @@
+# Data operasional ServisKu. Migrasi SQL tetap disertakan.
+/database/*
+!/database/*.sql
+/backups/
+/storage/
+/uploads/
+/logs/
+/wa-gateway/.run/
+/wa-gateway/.sessions/
+/wa-gateway/logs/
+/wa-gateway/media/
+node_modules/
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.bak
+sess_*
+
+# Catatan pengembang khusus mesin ini
+/handout.local.md
