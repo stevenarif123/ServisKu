@@ -1,6 +1,6 @@
 <?php
 // =============================================================================
-// ServisKu - Halaman Manajemen Pelanggan
+// ServisKu - Halaman Pelanggan
 // =============================================================================
 define('BASE_PATH', __DIR__);
 require_once BASE_PATH . '/includes/config.php';
@@ -10,7 +10,7 @@ require_once BASE_PATH . '/includes/helpers.php';
 
 requireRole(['admin', 'kasir']);
 
-$pageTitle  = 'Manajemen Pelanggan';
+$pageTitle  = 'Pelanggan';
 $activePage = 'pelanggan';
 
 // Paginasi
@@ -21,15 +21,15 @@ $perPage = 20;
 $where  = '';
 $params = [];
 if ($search) {
-    $where  = "WHERE name LIKE ? OR phone LIKE ? OR email LIKE ?";
-    $params = ["%{$search}%", "%{$search}%", "%{$search}%"];
+    $where  = "WHERE name LIKE ? OR phone LIKE ? OR email LIKE ? OR phone_key LIKE ?";
+    $params = ["%{$search}%", "%{$search}%", "%{$search}%", (customerPhone($search,true) ?: '#').'%'];
 }
 
-$total      = db_one("SELECT COUNT(*) as c FROM customers {$where}", $params)['c'];
+$total      = db_one("SELECT COUNT(*) as c FROM customer_directory {$where}", $params)['c'];
 $pag        = paginate($total, $page, $perPage);
 $customers  = db_query(
     "SELECT id, name, phone, email, address, total_services, created_at
-     FROM customers {$where}
+     FROM customer_directory {$where}
      ORDER BY total_services DESC, name ASC
      LIMIT ? OFFSET ?",
     [...$params, $perPage, $pag['offset']]
@@ -39,17 +39,17 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-6">
+<div class="sk-section p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-6">
     <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-2">
         <div>
             <h1 class="text-3xl font-bold tracking-tight text-on-surface flex items-center gap-3">
                 <span class="material-symbols-outlined text-primary text-4xl">group</span>
-                Manajemen Pelanggan
+                Pelanggan
             </h1>
-            <p class="text-on-surface-variant font-medium text-sm mt-2"><?= number_format($total) ?> pelanggan terdaftar dalam sistem.</p>
+            <p class="text-on-surface-variant font-medium text-sm mt-2"><?= number_format($total) ?> pelanggan terdaftar. Buka detail untuk melihat riwayat perangkat dan servis.</p>
         </div>
         <button class="px-5 py-2.5 bg-primary hover:bg-primary-dim text-on-primary rounded-xl font-bold text-sm shadow-[0_4px_12px_-2px_rgba(60,96,138,0.4)] transition-all flex items-center gap-2" onclick="openAddModal()">
-            <span class="material-symbols-outlined text-[18px]">add</span> Tambah Pelanggan
+            <span class="material-symbols-outlined text-[18px]">add</span> Tambah pelanggan
         </button>
     </div>
 
@@ -74,7 +74,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <span class="material-symbols-outlined text-6xl opacity-30 mb-4">group</span>
                 <h3 class="text-xl font-bold text-on-surface mb-2"><?= $search ? 'Tidak ada pelanggan yang cocok' : 'Belum ada pelanggan' ?></h3>
                 <?php if (!$search): ?>
-                    <button class="mt-4 px-5 py-2 rounded-xl text-primary font-bold hover:underline" onclick="openAddModal()">(+) Tambah Pelanggan Pertama</button>
+                    <button class="mt-4 px-5 py-2 rounded-xl text-primary font-bold hover:underline" onclick="openAddModal()">(+) Tambah pelanggan Pertama</button>
                 <?php endif; ?>
             </div>
         <?php else: ?>
@@ -167,7 +167,7 @@ include BASE_PATH . '/templates/sidebar.php';
         <div class="p-6 border-b border-outline-variant/20 flex justify-between items-center bg-surface-container-low/50">
             <h3 class="text-xl font-bold text-on-surface flex items-center gap-2">
                 <span class="material-symbols-outlined text-primary bg-primary/10 rounded-full p-2" style="font-size:20px;">person_add</span> 
-                <span id="modal-customer-title">Tambah Pelanggan</span>
+                <span id="modal-customer-title">Tambah pelanggan</span>
             </h3>
             <button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors" onclick="closeModal('modal-customer')">
                 <span class="material-symbols-outlined text-lg">close</span>
@@ -254,7 +254,7 @@ function openAddModal() {
     document.getElementById('form-email').value = '';
     document.getElementById('form-address').value = '';
     document.getElementById('form-notes').value = '';
-    document.getElementById('modal-customer-title').textContent = 'Tambah Pelanggan';
+    document.getElementById('modal-customer-title').textContent = 'Tambah pelanggan';
     openModal('modal-customer');
 }
 
@@ -301,6 +301,14 @@ async function deleteCustomer(id, name) {
     }, { danger: true, title: 'Hapus Pelanggan', confirmText: 'Ya, Hapus' });
 }
 
+async function mergeProfile(source,target,phone) {
+    if (!confirm('Gabungkan riwayat pelanggan #'+source+' ke profil #'+target+'? Nama dan kontak profil tujuan dipertahankan.')) return;
+    const res=await api(BASE_URL+'/api/customers.php?action=merge',{method:'POST',body:{
+        source_id:source,target_id:target,phone_key:phone,confirmed:true
+    }});
+    if (!res.success) return toast.error(res.message);
+    location.reload();
+}
 async function showDetail(id) {
     openModal('modal-detail');
     document.getElementById('detail-body').innerHTML = '<div class="p-12 flex justify-center"><span class="material-symbols-outlined animate-spin text-4xl text-primary/30">autorenew</span></div>';
@@ -319,6 +327,26 @@ async function showDetail(id) {
             ${c.notes ? `<div class="mt-4 p-3 bg-tertiary-container/20 rounded-xl border border-tertiary/20 text-sm text-on-surface-variant"><strong class="text-tertiary block text-xs uppercase tracking-wider mb-1">Catatan Internal</strong> ${c.notes}</div>` : ''}
         </div>
     `;
+    if (c.duplicates?.length) {
+        html+='<section class="p-6"><h3 class="font-bold">Profil dengan nomor yang sama</h3>';
+        for (const d of c.duplicates) {
+            html+='<p>#'+d.id+' · '+escHtml(d.name)+' · '+escHtml(d.phone)+' · '+d.total_services+' servis ';
+            <?php if (isAdmin()): ?>
+            html+=`<button class="text-primary font-bold" onclick="mergeProfile(${d.id},${c.id},'${c.phone_key}')">Gabung ke profil ini</button>`;
+            <?php endif; ?>
+            html+='</p>';
+        }
+        html+='</section>';
+    }
+    if (c.devices?.length) {
+        html+='<section class="p-6"><h3 class="font-bold">Riwayat per perangkat</h3>';
+        for (const unit of c.devices) {
+            html+='<details style="padding:8px 0"><summary style="cursor:pointer">'+escHtml(unit.model)+' · '+escHtml(unit.serial_number || 'SN belum tercatat')+' · '+unit.tickets.length+' tiket</summary>';
+            for (const t of unit.tickets) html+=`<div><a class="text-primary" href="${BASE_URL}/cetak-nota.php?id=${t.id}" target="_blank">${escHtml(t.number)}</a> · ${escHtml(t.date.slice(0,10))}</div>`;
+            html+='</details>';
+        }
+        html+='</section>';
+    }
     if (c.services && c.services.length > 0) {
         html += `<div class="p-6">
         <div class="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant mb-3 flex items-center gap-2"><span class="material-symbols-outlined text-[16px]">manage_history</span> Riwayat Servis Pelanggan</div>
@@ -344,7 +372,7 @@ async function showDetail(id) {
             
             html += `<tr class="hover:bg-primary/5 transition-colors">
                 <td class="px-4 py-3"><a href="<?= BASE_URL ?>/workshop.php?id=${s.id}" class="font-mono font-bold text-primary hover:underline">${s.service_number}</a></td>
-                <td class="px-4 py-3 max-w-[200px] truncate" title="${unit}">${unit}</td>
+                <td class="px-4 py-3 max-w-[200px] truncate" title="${escHtml(unit)}">${escHtml(unit)}</td>
                 <td class="px-4 py-3"><span class="px-2 py-1 rounded text-[10px] font-bold uppercase tracking-widest ${stClass}">${getStatusLabelJS(s.status)}</span></td>
                 <td class="px-4 py-3 text-right font-bold text-on-surface">${s.total_bill > 0 ? 'Rp ' + Number(s.total_bill).toLocaleString('id-ID') : 'Rp 0'}</td>
                 <td class="px-4 py-3 text-on-surface-variant text-xs">${s.created_at?.substring(0,10) || ''}</td>

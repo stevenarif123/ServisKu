@@ -1,6 +1,6 @@
 <?php
 // =============================================================================
-// ServisKu - Pengaturan Sistem
+// ServisKu - Pengaturan toko
 // =============================================================================
 define('BASE_PATH', __DIR__);
 require_once BASE_PATH . '/includes/config.php';
@@ -18,7 +18,7 @@ $isAdmin    = hasRole('admin');
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     $settingKeys = ['shop_name','shop_address','shop_phone','default_warranty_days',
                     'abandoned_days','maintenance_reminder_days','tc_text',
-                    'wa_gateway_enabled','wa_auto_send','wa_gateway_url',
+                    'wa_gateway_enabled','wa_gateway_url',
                     'wa_gateway_token','wa_rate_limit_ms','wa_queue_max_size'];
     foreach ($settingKeys as $key) {
         if (isset($_POST[$key])) {
@@ -29,9 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     if (!isset($_POST['wa_gateway_enabled'])) {
         set_setting('wa_gateway_enabled', '0');
     }
-    if (!isset($_POST['wa_auto_send'])) {
-        set_setting('wa_auto_send', '0');
-    }
+    set_setting('wa_auto_send','0');
     $_SESSION['flash_success'] = 'Pengaturan berhasil disimpan';
     header('Location: ' . $_SERVER['REQUEST_URI']);
     exit;
@@ -56,17 +54,31 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-8">
+<div class="sk-section p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-8">
     <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
             <div class="flex items-center gap-3">
                 <span class="material-symbols-outlined text-primary text-4xl">settings_suggest</span>
-                <h1 class="text-3xl font-bold tracking-tight text-on-surface">Pengaturan Sistem</h1>
+                <h1 class="text-3xl font-bold tracking-tight text-on-surface">Pengaturan toko</h1>
             </div>
-            <p class="text-on-surface-variant font-medium text-sm mt-2">Konfigurasi ServisKu, manajemen pengguna, dan informasi sistem</p>
+            <p class="text-on-surface-variant font-medium text-sm mt-2">Pilih bagian untuk mengubah pengaturan atau memeriksa status toko.</p>
         </div>
     </div>
 
+    <?php if ($isAdmin): ?><nav class="sk-jump" aria-label="Bagian pengaturan"><a href="#atur-toko">Toko</a><a href="#atur-servis">Servis</a><a href="#atur-syarat">Syarat</a><a href="#atur-wa">WhatsApp</a><a href="#atur-akun">Akun</a><a href="#atur-data">Basis data</a><a href="#atur-backup">Cadangan</a></nav>
+    <?php endif; ?>
+    <?php if ($isAdmin): require_once BASE_PATH.'/includes/health.php'; ?>
+    <details class="ops" id="kesehatan" open>
+        <summary class="font-bold cursor-pointer">Kesehatan toko</summary>
+        <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-4">
+        <?php foreach(ShopHealth::summary() as $label=>$value): ?>
+            <div><dt class="text-sm"><?=htmlspecialchars($label)?></dt>
+            <dd class="font-bold"><?=htmlspecialchars((string)$value)?></dd></div>
+        <?php endforeach; ?>
+        </dl>
+        <small class="mt-3">Status terakhir yang dicatat aplikasi. Periksa penjadwal sistem bila belum ada hasil atau jadwal terlambat.</small>
+    </details>
+    <?php endif; ?>
     <?php if ($flash): ?>
     <script>document.addEventListener('DOMContentLoaded', () => toast.success(<?= json_encode($flash) ?>));</script>
     <?php endif; ?>
@@ -79,7 +91,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <!-- Info Toko Card -->
                 <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10">
                     <div class="bg-surface-container-low/50 p-6 border-b border-outline-variant/10 text-on-surface h-16 flex items-center">
-                        <h2 class="text-title-md font-bold flex items-center gap-2">
+                        <h2 id="atur-toko" tabindex="-1" class="text-title-md font-bold flex items-center gap-2">
                             <span class="material-symbols-outlined text-primary">store</span> Informasi Toko
                         </h2>
                     </div>
@@ -114,7 +126,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <!-- Konfigurasi Servis -->
                 <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10">
                     <div class="bg-surface-container-low/50 p-6 border-b border-outline-variant/10 text-on-surface h-16 flex items-center">
-                        <h2 class="text-title-md font-bold flex items-center gap-2">
+                        <h2 id="atur-servis" tabindex="-1" class="text-title-md font-bold flex items-center gap-2">
                             <span class="material-symbols-outlined text-primary">handyman</span> Konfigurasi Servis
                         </h2>
                     </div>
@@ -138,7 +150,7 @@ include BASE_PATH . '/templates/sidebar.php';
                             </div>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-2">Reminder Maintenance</label>
+                            <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-2">Pengingat perawatan</label>
                             <div class="relative sm:w-1/2">
                                 <input type="number" name="maintenance_reminder_days" class="w-full px-4 py-3 pr-16 bg-surface-container-low border border-transparent focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-xl text-sm transition-all outline-none font-bold" min="1" value="<?= (int)$s('maintenance_reminder_days','180') ?>">
                                 <span class="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-xs font-bold">HARI</span>
@@ -151,7 +163,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <!-- Syarat & Ketentuan -->
                 <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10">
                     <div class="bg-surface-container-low/50 p-6 border-b border-outline-variant/10 text-on-surface flex flex-col justify-center">
-                        <h2 class="text-title-md font-bold flex items-center gap-2">
+                        <h2 id="atur-syarat" tabindex="-1" class="text-title-md font-bold flex items-center gap-2">
                             <span class="material-symbols-outlined text-primary">gavel</span> Syarat & Ketentuan
                         </h2>
                         <p class="text-xs text-on-surface-variant mt-1">Dicetak di formulir penerimaan & nota kasir</p>
@@ -165,7 +177,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <!-- WhatsApp Gateway -->
                 <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10">
                     <div class="bg-surface-container-low/50 p-6 border-b border-outline-variant/10 text-on-surface flex flex-col justify-center">
-                        <h2 class="text-title-md font-bold flex items-center gap-2">
+                        <h2 id="atur-wa" tabindex="-1" class="text-title-md font-bold flex items-center gap-2">
                             <span class="material-symbols-outlined text-primary">chat</span> WhatsApp Gateway
                         </h2>
                         <p class="text-xs text-on-surface-variant mt-1">Konfigurasi integrasi WhatsApp Web Client aktif</p>
@@ -182,7 +194,7 @@ include BASE_PATH . '/templates/sidebar.php';
                             </div>
                             <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
                                 <input type="hidden" name="wa_gateway_enabled" value="0">
-                                <input type="checkbox" name="wa_gateway_enabled" value="1" class="sr-only peer" <?= $s('wa_gateway_enabled','0') === '1' ? 'checked' : '' ?>>
+                                <input type="checkbox" aria-label="Aktifkan koneksi WhatsApp" name="wa_gateway_enabled" value="1" class="sr-only peer" <?= $s('wa_gateway_enabled','0') === '1' ? 'checked' : '' ?>>
                                 <div class="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:bg-primary peer-focus:ring-4 peer-focus:ring-primary/20 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
                             </label>
                         </div>
@@ -190,12 +202,12 @@ include BASE_PATH . '/templates/sidebar.php';
                         <!-- Auto-send Toggle -->
                         <div class="flex items-start justify-between gap-4">
                             <div class="flex-1">
-                                <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-1">Auto-send pada Trigger</label>
+                                <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-1">Pengiriman otomatis</label>
                                 <p class="text-[11px] text-on-surface-variant">Kirim pesan otomatis saat event terjadi (status servis berubah, reminder, dll)</p>
                             </div>
                             <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
                                 <input type="hidden" name="wa_auto_send" value="0">
-                                <input type="checkbox" name="wa_auto_send" value="1" class="sr-only peer" <?= $s('wa_auto_send','1') === '1' ? 'checked' : '' ?>>
+                                <input type="checkbox" disabled class="sr-only peer"><span>Ditahan sampai keputusan pemilik</span>
                                 <div class="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:bg-primary peer-focus:ring-4 peer-focus:ring-primary/20 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
                             </label>
                         </div>
@@ -204,7 +216,7 @@ include BASE_PATH . '/templates/sidebar.php';
 
                         <!-- Gateway URL -->
                         <div>
-                            <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-2">Gateway URL</label>
+                            <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-2">Alamat gateway</label>
                             <div class="relative">
                                 <span class="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/60">
                                     <span class="material-symbols-outlined text-[18px]">link</span>
@@ -271,7 +283,7 @@ include BASE_PATH . '/templates/sidebar.php';
             <!-- Manajemen Pengguna -->
             <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10 flex flex-col h-full max-h-[600px]">
                 <div class="bg-surface-container-low/50 p-6 border-b border-outline-variant/10 text-on-surface flex justify-between items-center h-16 shrink-0">
-                    <h2 class="text-title-md font-bold flex items-center gap-2">
+                    <h2 id="atur-akun" tabindex="-1" class="text-title-md font-bold flex items-center gap-2">
                         <span class="material-symbols-outlined text-primary">group</span> Manajemen Akun
                     </h2>
                     <button class="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs rounded-lg transition-colors flex items-center gap-1" onclick="openModal('modal-add-user')">
@@ -317,7 +329,7 @@ include BASE_PATH . '/templates/sidebar.php';
             <!-- Database & Backup -->
             <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10">
                 <div class="bg-surface-container-low/50 p-6 border-b border-outline-variant/10 text-on-surface h-16 flex items-center">
-                    <h2 class="text-title-md font-bold flex items-center gap-2">
+                    <h2 id="atur-data" tabindex="-1" class="text-title-md font-bold flex items-center gap-2">
                         <span class="material-symbols-outlined text-primary">database</span> Basis Data
                     </h2>
                 </div>
@@ -356,7 +368,7 @@ include BASE_PATH . '/templates/sidebar.php';
                     </div>
 
                     <button type="button" id="btn-backup-manual" class="w-full flex items-center justify-center gap-2 py-2.5 bg-surface-container border border-outline-variant/30 text-on-surface font-bold rounded-xl hover:bg-surface-container-highest transition-colors shadow-sm" onclick="runManualBackup()">
-                        <span class="material-symbols-outlined text-[18px]">save</span> Backup Manual Sekarang
+                        <span class="material-symbols-outlined text-[18px]">save</span> Cadangkan sekarang
                     </button>
                     <p class="text-[11px] text-on-surface-variant mt-2">Backup dijalankan aman via sesi admin, hasil ditampilkan dalam modal.</p>
 
@@ -416,11 +428,11 @@ include BASE_PATH . '/templates/sidebar.php';
             <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10">
                 <div class="bg-surface-container-low/50 px-6 py-4 border-b border-outline-variant/10 text-on-surface flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary text-[18px]">info</span>
-                    <h2 class="text-sm font-bold uppercase tracking-widest">About App</h2>
+                    <h2 class="text-sm font-bold uppercase tracking-widest">Tentang aplikasi</h2>
                 </div>
                 <div class="p-6">
                     <div class="grid grid-cols-2 gap-y-4 gap-x-2 text-sm font-mono">
-                        <div><div class="text-[10px] uppercase text-on-surface-variant font-sans tracking-wide">Version</div><div class="font-bold text-primary"><?= APP_VERSION ?></div></div>
+                        <div><div class="text-[10px] uppercase text-on-surface-variant font-sans tracking-wide">Versi</div><div class="font-bold text-primary"><?= APP_VERSION ?></div></div>
                         <div><div class="text-[10px] uppercase text-on-surface-variant font-sans tracking-wide">PHP Env</div><div class="font-semibold text-on-surface"><?= phpversion() ?></div></div>
                         <div><div class="text-[10px] uppercase text-on-surface-variant font-sans tracking-wide">SQLite</div><div class="font-semibold text-on-surface"><?= SQLite3::version()['string'] ?? '—' ?></div></div>
                         <div><div class="text-[10px] uppercase text-on-surface-variant font-sans tracking-wide">Daemon</div><div class="font-semibold text-on-surface truncate" title="<?= $_SERVER['SERVER_SOFTWARE'] ?? 'Unknown' ?>"><?= $_SERVER['SERVER_SOFTWARE'] ?? 'Unknown' ?></div></div>
@@ -429,7 +441,7 @@ include BASE_PATH . '/templates/sidebar.php';
                     <!-- Quick Actions -->
                     <div class="mt-6 pt-6 border-t border-outline-variant/10 space-y-3">
                         <button onclick="openModal('modal-change-password')" class="w-full flex items-center gap-2 px-4 py-2.5 bg-surface-container border border-outline-variant/30 text-on-surface font-bold rounded-xl hover:bg-surface-container-highest transition-colors shadow-sm text-sm">
-                            <span class="material-symbols-outlined text-[18px]">lock_reset</span> Ganti Password Saya
+                            <span class="material-symbols-outlined text-[18px]">lock_reset</span> Ubah kata sandi saya
                         </button>
                     </div>
                 </div>
@@ -439,23 +451,23 @@ include BASE_PATH . '/templates/sidebar.php';
             <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10">
                 <div class="bg-surface-container-low/50 px-6 py-4 border-b border-outline-variant/10 text-on-surface flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary text-[18px]">download</span>
-                    <h2 class="text-sm font-bold uppercase tracking-widest">Export Data (CSV)</h2>
+                    <h2 class="text-sm font-bold uppercase tracking-widest">Ekspor data (CSV)</h2>
                 </div>
                 <div class="p-6 space-y-2">
                     <button onclick="exportData('services')" class="w-full flex items-center gap-2 px-4 py-2.5 bg-surface-container border border-outline-variant/30 text-on-surface font-medium rounded-xl hover:bg-surface-container-highest transition-colors text-sm">
-                        <span class="material-symbols-outlined text-[16px] text-primary">build</span> Export Servis (Bulan Ini)
+                        <span class="material-symbols-outlined text-[16px] text-primary">build</span> Ekspor servis bulan ini
                     </button>
                     <button onclick="exportData('inventory')" class="w-full flex items-center gap-2 px-4 py-2.5 bg-surface-container border border-outline-variant/30 text-on-surface font-medium rounded-xl hover:bg-surface-container-highest transition-colors text-sm">
-                        <span class="material-symbols-outlined text-[16px] text-primary">inventory_2</span> Export Inventory
+                        <span class="material-symbols-outlined text-[16px] text-primary">inventory_2</span> Ekspor persediaan
                     </button>
                     <button onclick="exportData('finance', '&period=<?= date('Y-m') ?>')" class="w-full flex items-center gap-2 px-4 py-2.5 bg-surface-container border border-outline-variant/30 text-on-surface font-medium rounded-xl hover:bg-surface-container-highest transition-colors text-sm">
-                        <span class="material-symbols-outlined text-[16px] text-primary">account_balance</span> Export Keuangan (Bulan Ini)
+                        <span class="material-symbols-outlined text-[16px] text-primary">account_balance</span> Ekspor keuangan bulan ini
                     </button>
                     <button onclick="exportData('customers')" class="w-full flex items-center gap-2 px-4 py-2.5 bg-surface-container border border-outline-variant/30 text-on-surface font-medium rounded-xl hover:bg-surface-container-highest transition-colors text-sm">
-                        <span class="material-symbols-outlined text-[16px] text-primary">group</span> Export Pelanggan
+                        <span class="material-symbols-outlined text-[16px] text-primary">group</span> Ekspor pelanggan
                     </button>
                     <button onclick="exportData('sales')" class="w-full flex items-center gap-2 px-4 py-2.5 bg-surface-container border border-outline-variant/30 text-on-surface font-medium rounded-xl hover:bg-surface-container-highest transition-colors text-sm">
-                        <span class="material-symbols-outlined text-[16px] text-primary">point_of_sale</span> Export Penjualan Retail
+                        <span class="material-symbols-outlined text-[16px] text-primary">point_of_sale</span> Ekspor penjualan eceran
                     </button>
                 </div>
             </div>
@@ -465,7 +477,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <div class="bg-surface-container-low/50 px-6 py-4 border-b border-outline-variant/10 text-on-surface flex justify-between items-center">
                     <div class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-primary text-[18px]">restore</span>
-                        <h2 class="text-sm font-bold uppercase tracking-widest">Backup & Restore</h2>
+                        <h2 id="atur-backup" tabindex="-1" class="text-sm font-bold uppercase tracking-widest">Cadangkan dan pulihkan</h2>
                     </div>
                     <button onclick="createBackupViaAPI()" class="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs rounded-lg transition-colors flex items-center gap-1">
                         <span class="material-symbols-outlined text-[14px]">add</span> Buat Backup

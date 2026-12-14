@@ -1,0 +1,37 @@
+﻿Peran,Halaman,Lebar CSS px,Tinggi CSS px,Jumlah menu,Tinggi menu tersedia,Tinggi isi menu,color-contrast,label,select-name,scrollable-region-focusable,Contoh elemen yang perlu diperiksa
+kasir,index.php,1366,768,15,625,746,10,0,0,1,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1) | scrollable-region-focusable .overflow-x-auto
+kasir,index.php,360,800,15,657,746,3,0,0,1,color-contrast .tracking-widest | scrollable-region-focusable .overflow-x-auto
+kasir,input-servis.php,1366,768,15,625,746,6,0,0,0,color-contrast .pb-1.text-\[0\.65rem\].pt-2:nth-child(1)
+kasir,input-servis.php,360,800,15,657,746,2,0,0,1,"color-contrast label[for=""customer-email""] > .font-normal.text-on-surface-variant\/60.capitalize | scrollable-region-focusable #wizard-steps"
+kasir,kasir.php,1366,768,15,625,746,4,0,0,0,color-contrast .pb-1.text-outline-variant.pt-2:nth-child(1)
+kasir,kasir.php,360,800,15,657,746,0,0,0,1,scrollable-region-focusable .overflow-x-auto.border-outline-variant\/20.rounded-xl
+kasir,kasir-retail.php,1366,768,15,625,746,4,1,0,0,color-contrast .pb-1.text-\[0\.65rem\].text-outline-variant:nth-child(1) | label #retail-item-qty
+kasir,kasir-retail.php,360,800,15,657,746,0,1,0,0,label #retail-item-qty
+kasir,giliran.php,1366,768,15,625,746,4,0,0,0,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1)
+kasir,giliran.php,360,800,15,657,746,0,0,0,0,
+kasir,pelanggan.php,1366,768,15,625,746,4,0,0,0,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1)
+kasir,pelanggan.php,360,800,15,657,746,0,0,0,0,
+kasir,inventory.php,1366,768,15,625,746,4,3,4,0,"color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1) | label #item-stock | select-name select[name=""category""]"
+kasir,inventory.php,360,800,15,657,746,0,3,4,0,"label #item-stock | select-name select[name=""category""]"
+kasir,supplier.php,1366,768,15,625,746,4,6,0,0,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1) | label #supplier-name
+kasir,supplier.php,360,800,15,657,746,0,6,0,0,label #supplier-name
+kasir,garansi.php,1366,768,15,625,746,4,0,0,0,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1)
+kasir,garansi.php,360,800,15,657,746,0,0,0,0,
+kasir,koreksi.php,1366,768,15,625,746,4,0,0,0,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1)
+kasir,koreksi.php,360,800,15,657,746,0,0,0,0,
+kasir,antrean-wa.php,1366,768,15,625,746,4,0,0,0,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1)
+kasir,antrean-wa.php,360,800,15,657,746,0,0,0,0,
+teknisi,workshop.php,1366,768,5,625,625,7,1,0,1,color-contrast .pb-1.text-\[0\.65rem\].text-outline-variant:nth-child(1) | label #part-qty | scrollable-region-focusable #kanban-board
+teknisi,workshop.php,360,800,5,657,657,2,1,0,1,color-contrast .bg-tertiary-container | label #part-qty | scrollable-region-focusable #kanban-board
+teknisi,workshop.php?id=1,1366,768,5,625,625,7,1,0,1,color-contrast .pb-1.text-\[0\.65rem\].text-outline-variant:nth-child(1) | label #part-qty | scrollable-region-focusable #kanban-board
+teknisi,workshop.php?id=1,360,800,5,657,657,3,1,0,1,color-contrast .bg-tertiary-container | label #part-qty | scrollable-region-focusable #kanban-board
+teknisi,upload-foto.php,1366,768,5,625,625,4,0,1,0,color-contrast .pb-1.text-\[0\.65rem\].text-outline-variant:nth-child(1) | select-name #photo-status
+teknisi,upload-foto.php,360,800,5,657,657,1,0,1,0,color-contrast .py-0\.5 | select-name #photo-status
+admin,index.php,1366,768,19,583,944,9,0,0,1,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1) | scrollable-region-focusable .overflow-x-auto
+admin,index.php,360,800,19,615,944,3,0,0,1,color-contrast .tracking-widest | scrollable-region-focusable .overflow-x-auto
+admin,laporan.php,1366,768,19,583,944,3,0,0,0,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1)
+admin,laporan.php,360,800,19,615,944,0,0,0,1,scrollable-region-focusable .scroll
+admin,pengaturan.php,1366,768,19,583,944,4,13,1,0,"color-contrast .pb-1.text-outline-variant.pt-2:nth-child(1) | label input[name=""shop_name""] | select-name #user-role"
+admin,pengaturan.php,360,800,19,615,944,1,13,1,0,"color-contrast .bg-status-warning-bg | label input[name=""shop_name""] | select-name #user-role"
+admin,audit-log.php,1366,768,19,583,944,12,0,1,0,color-contrast .px-2.pb-1.text-\[0\.65rem\]:nth-child(1) | select-name select
+admin,audit-log.php,360,800,19,615,944,4,0,1,0,color-contrast .hover\:bg-primary\/5:nth-child(1) > td:nth-child(2) > .mt-1.ml-6\.5.opacity-80 | select-name select

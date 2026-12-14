@@ -20,7 +20,7 @@ if (!hasRole(['admin', 'kasir'])) {
 $userId = $_SESSION['user_id'];
 $disclaimerVersion = '1.0';
 if (!wa_risk_acknowledged($userId, $disclaimerVersion)) {
-    header('Location: ' . BASE_URL . '/whatsapp-admin.php');
+    header('Location: ' . BASE_URL . '/antrean-wa.php');
     exit;
 }
 
@@ -37,33 +37,20 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="flex flex-col h-[calc(100vh-64px)]">
+<div class="sk-inbox flex flex-col">
+    <h1 class="sk-inbox-title">Kotak masuk WhatsApp</h1>
 
     <!-- Risk Warning Banner (small, at top) -->
     <div class="bg-status-warning-bg border-b border-status-warning/20 px-4 py-2 flex items-center gap-2">
         <span class="material-symbols-outlined text-status-warning text-[16px]">warning</span>
         <p class="text-[11px] text-on-surface-variant">
-            <span class="font-bold text-status-warning">Risiko:</span> Fitur ini menggunakan protokol tidak resmi. Nomor WA dapat di-banned tanpa peringatan.
+            <span class="font-bold text-status-warning">Risiko:</span> Fitur ini menggunakan protokol tidak resmi. Nomor WA dapat diblokir tanpa peringatan.
         </p>
     </div>
 
     <?php if (!$gatewayEnabled): ?>
-    <!-- Gateway Disabled Info Message -->
-    <div class="flex-1 flex items-center justify-center p-6">
-        <div class="max-w-md text-center space-y-4">
-            <span class="material-symbols-outlined text-6xl text-outline">wifi_off</span>
-            <h2 class="text-xl font-bold text-on-surface">WhatsApp Gateway Tidak Aktif</h2>
-            <p class="text-sm text-on-surface-variant">
-                Gateway WhatsApp harus diaktifkan terlebih dahulu sebelum Anda dapat menggunakan fitur Inbox.
-                Aktifkan melalui halaman pengaturan atau hubungi administrator.
-            </p>
-            <a href="<?= BASE_URL ?>/whatsapp-admin.php" class="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-on-primary font-bold rounded-xl shadow-sm hover:opacity-90 active:scale-95 transition-all text-sm">
-                <span class="material-symbols-outlined text-[18px]">settings</span>
-                Buka WhatsApp Admin
-            </a>
-        </div>
-    </div>
-    <?php else: ?>
+    <p class="p-2">Gateway nonaktif. Riwayat lokal tetap tersedia.</p>
+    <?php endif; ?>
     <!-- Main Chat Layout -->
     <div class="flex flex-1 overflow-hidden">
 
@@ -77,7 +64,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 <div class="relative">
                     <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-outline">search</span>
                     <input type="text"
-                           id="chat-search-input"
+                           id="chat-search-input" aria-label="Cari percakapan"
                            placeholder="Cari nama atau nomor..."
                            class="w-full pl-10 pr-4 py-2.5 bg-surface-container border border-outline-variant/20 rounded-xl text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all">
                 </div>
@@ -119,7 +106,7 @@ include BASE_PATH . '/templates/sidebar.php';
             </div>
 
             <!-- Active Conversation View (hidden until chat selected) -->
-            <div id="conversation-view" class="hidden flex-1 flex flex-col">
+            <div id="conversation-view" class="hidden min-h-0 flex-1 flex flex-col">
 
                 <!-- Conversation Header -->
                 <div id="conversation-header" class="h-16 px-4 flex items-center gap-3 border-b border-outline-variant/10 bg-surface-container-lowest shrink-0">
@@ -164,7 +151,7 @@ include BASE_PATH . '/templates/sidebar.php';
                         </button>
                         <!-- Text Input -->
                         <div class="flex-1 relative">
-                            <textarea id="reply-input"
+                            <textarea id="reply-input" aria-label="Balasan"
                                       rows="1"
                                       placeholder="Ketik pesan..."
                                       class="w-full px-4 py-2.5 bg-surface-container border border-outline-variant/20 rounded-2xl text-sm text-on-surface placeholder:text-outline resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all max-h-32 overflow-y-auto"></textarea>
@@ -179,13 +166,12 @@ include BASE_PATH . '/templates/sidebar.php';
         </div>
 
     </div>
-    <?php endif; ?>
 
 </div>
 
 <!-- JS Configuration for whatsapp-inbox.js -->
 <script>
-    const WA_INBOX_CONFIG = {
+    window.WA_INBOX_CONFIG = {
         gatewayEnabled: <?= $gatewayEnabled ? 'true' : 'false' ?>,
         statusApiUrl: '<?= BASE_URL ?>/api/wa-status.php',
         sendApiUrl: '<?= BASE_URL ?>/api/wa-send.php',

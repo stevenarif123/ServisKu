@@ -36,6 +36,7 @@ function formatRelativeDate(string $date): string {
 
 /** Format nomor WA: 08xx → 628xx */
 function formatPhoneWA(string $phone): string {
+    if (str_starts_with(trim($phone),'+')) return preg_replace('/[^0-9]/','',$phone);
     $phone = preg_replace('/[^0-9]/', '', $phone);
     if (str_starts_with($phone, '0')) {
         $phone = WA_COUNTRY_CODE . substr($phone, 1);
@@ -55,6 +56,11 @@ function daysDiff(string $from, string $to = 'now'): int {
 // ── Generate & Slug ───────────────────────────────────────────────────────────
 
 /** Generate nomor servis unik: SRV-YYYYMMDD-XXX */
+function serviskuAuditFields(mixed $data): array {
+    require_once __DIR__ . '/request-policy.php';
+    return ServisKuPolicy::auditFields($data);
+}
+
 function generateServiceNumber(): string {
     require_once __DIR__ . '/db.php';
     $today = date('Ymd');
@@ -133,15 +139,16 @@ function sanitizeKeepBr(string $input): string {
  * @return string|false Path relatif dari root proyec, atau false jika gagal
  */
 function handleImageUpload(array $file, string $subdir): string|false {
-    if ($file['error'] !== UPLOAD_ERR_OK) return false;
-    if ($file['size'] > MAX_UPLOAD_SIZE) return false;
-    if (!in_array($file['type'], ALLOWED_IMAGE_TYPES)) return false;
-
-    $dir = UPLOAD_PATH . '/' . $subdir;
-    if (!is_dir($dir)) mkdir($dir, 0755, true);
-
-    $ext      = pathinfo($file['name'], PATHINFO_EXTENSION) ?: 'jpg';
-    $filename = uniqid('img_') . '.' . $ext;
+    if (($file['error'] ?? null)!==UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) ||
+        $file['size'] > MAX_UPLOAD_SIZE) return false;
+    $image=@getimagesize($file['tmp_name']);
+    $ext=match($image['mime'] ?? '') {
+        'image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp',default=>null,
+    };
+    if (!$ext || $image[0]*$image[1]>25000000) return false;
+    $dir=UPLOAD_PATH.'/'.$subdir;
+    if (!is_dir($dir) && !@mkdir($dir,0755,true) && !is_dir($dir)) return false;
+    $filename='img_'.bin2hex(random_bytes(16)).'.'.$ext;
     $dest     = $dir . '/' . $filename;
 
     if (!move_uploaded_file($file['tmp_name'], $dest)) return false;
@@ -233,8 +240,8 @@ function logAudit(string $action, string $table, int $recordId, mixed $oldData =
         'action'     => $action,
         'table_name' => $table,
         'record_id'  => $recordId,
-        'old_data'   => $oldData   ? json_encode($oldData,  JSON_UNESCAPED_UNICODE) : null,
-        'new_data'   => $newData   ? json_encode($newData,  JSON_UNESCAPED_UNICODE) : null,
+            'old_data'   => $oldData ? json_encode(serviskuAuditFields($oldData), JSON_UNESCAPED_UNICODE) : null,
+            'new_data'   => $newData ? json_encode(serviskuAuditFields($newData), JSON_UNESCAPED_UNICODE) : null,
         'ip_address' => $_SERVER['REMOTE_ADDR'] ?? null,
         'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? null,
     ]);
@@ -283,6 +290,7 @@ function getPaymentStatusLabel(string $status): string {
     return match ($status) {
         'belum_bayar' => 'Belum Bayar',
         'dp'          => 'DP / Cicil',
+        'dikembalikan' => 'DP dikembalikan',
         'lunas'       => 'Lunas',
         default       => ucfirst($status),
     };
@@ -301,8 +309,8 @@ function getRoleLabel(string $role): string {
 
 /** Cek apakah garansi masih berlaku */
 function isWarrantyValid(string $warrantyUntil): bool {
-    if (empty($warrantyUntil)) return false;
-    return strtotime($warrantyUntil) >= time();
+    $end = DateTimeImmutable::createFromFormat('!Y-m-d', $warrantyUntil);
+    return $end && $end->format('Y-m-d') === $warrantyUntil && $warrantyUntil >= date('Y-m-d');
 }
 
 /** Cek apakah barang sudah melewati batas waktu pengambilan */

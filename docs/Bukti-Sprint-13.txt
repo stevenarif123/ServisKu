@@ -1,0 +1,269 @@
+ServisKu · 13 Desember 2026 · Windows · Asia/Makassar
+Periksa-Sprint-13.bat · kode keluar 0
+Ringkasan keluaran sintetis, tanpa jalur mesin atau isi transaksi.
+72 uji node --test dalam enam kelompok dan 92 uji Jest dalam sembilan kelompok.
+Pengujian browser, PHP, migrasi dan beban lokal dihitung terpisah.
+ServisKu-Sprint-13-lokal.zip · 142 berkas · 4091127 byte
+SHA-256 bbd3e512089291329b490b917a0f171801b6ab2032d355f2c00a9ac2d24a78be
+
+Paket kode lokal cocok, 142 berkas. Sintaks PHP dan JS lulus.
+✔ U06 nomor lengkap, 60 pesan serentak, media gagal, baca per kontak dan ID penyedia (1875.7994ms)
+✔ U06 antrean tanpa koneksi, status monoton dan konfirmasi manual (1214.3185ms)
+✔ U06 dua perangkat, servis baru, tanpa persetujuan, pilihan berhenti dan jadwal ganda (1229.494ms)
+✔ T29 T30 Pelunasan, izin wakil, batas akhir garansi, SN dan keputusan terkunci (2214.0685ms)
+✔ T29 Serah terima sah dengan tagihan nol dan tanpa garansi (855.0672ms)
+✔ T35 Salinan v6 dicadangkan, ditingkatkan dua kali kemudian dipulihkan ke direktori lain (714.7928ms)
+✔ T47 Kegagalan terjadwal, stok dan antrean ditampilkan tanpa data pelanggan (510.2459ms)
+✔ T31 Ulangi pembuatan PO dan penambahan baris setelah respons hilang (1728.273ms)
+✔ T31 T32 Persetujuan, barang rusak, dua kiriman, duplikat dan ongkir (2224.3784ms)
+✔ T33 Laci bersama, uang fisik 595 ribu, alasan dan tinjauan pemilik (1845.6416ms)
+✔ T33 Selisih QRIS dan transfer yang saling meniadakan tetap ditinjau (1764.4761ms)
+✔ T35 T36 Simulasi lima giliran terpisah di salinan (2436.7216ms)
+ℹ pass 12
+ℹ fail 0
+ℹ skipped 0
+Test Suites: 9 passed, 9 total
+Tests:       92 passed, 92 total
+✔ T25 Profil lokal dan internasional, duplikat, konfirmasi serta riwayat perangkat (2066.4581ms)
+✔ T25 T28 Tiket terhapus tidak muncul pada hitungan, pencarian, foto atau kasir (1666.4894ms)
+✔ T26 Bukti palsu, syarat lama dan tanda tangan kosong ditolak tanpa membuat tiket (831.0878ms)
+✔ T26 Draf loket terpisah, bukti unik, pengulangan identik dan arsip versi syarat (1725.9731ms)
+✔ T27 Revisi biaya membekukan pengerjaan, otorisasi baru wajib dan keputusan lama tetap ada (3592.6452ms)
+✔ T27 Harga, jenis dan jumlah part harus tercantum dalam estimasi terbaru (1933.7506ms)
+✔ T28 Pembayaran dini, uji gagal, pemeriksaan ulang, kesiapan dan penyerahan (2665.4294ms)
+✔ T28 Usia pengambilan berdasarkan waktu konfirmasi siap (2014.8428ms)
+✔ T28 Hasil uji dan status kembali jika catatan gagal disimpan (1037.7178ms)
+ℹ pass 9
+ℹ fail 0
+ℹ skipped 0
+OK service_overpayments
+OK service_journal_difference
+OK retail_journal_difference
+OK unlinked_income
+OK legacy_po_expense
+OK po_stock_difference
+OK po_cost_difference
+OK Retur dibukukan pada hari persetujuan
+OK refund_balance
+OK return_stock
+OK refund_finance
+OK invalid_correction
+OK Data seimbang
+OK Karantina dan pemasangan dipisahkan dari stok bebas
+OK unverified_opening
+OK stock_difference
+OK invalid_movements
+OK no_movements
+OK serial_balance
+OK unverified_parts
+OK SN perlu ditinjau
+OK Skema serial tidak dikenali
+OK Pemisahan kanal dan metode
+OK DP pada pukul 23.59 WITA
+OK Pelunasan pukul 00.01 WITA
+OK Batas hari mengikuti zona laporan
+OK Selisih berlawanan tidak saling menghapus
+OK Tabel lama yang tidak tersedia ditandai
+OK overbooked
+OK retail_payment
+OK method
+OK unknown_time
+OK service_gifts_charged
+OK retail_overpayments
+OK Sumber dan nominal rusak dipisahkan dari rekap
+OK SQLite WAL untuk dua koneksi
+OK Anomali lama tidak diubah
+OK ditolak (Nomor seri)
+OK ditolak (Nomor seri)
+OK ditolak (Nomor seri)
+OK DP retail mengikat satu unit
+OK ditolak (locked)
+OK ditolak (Stok bebas)
+OK ditolak (Stok bebas)
+OK ditolak (Penyesuaian)
+OK Bonus tidak mengambil reservasi
+OK Stok fisik setelah konflik
+OK Pembatalan melepaskan unit
+OK ditolak (Stok bebas)
+OK ditolak (Stok reservasi)
+OK Satu penjualan setelah pelepasan
+OK ditolak (terkunci)
+OK ditolak (koreksi pembayaran)
+OK Pelunasan tidak menghitung DP sendiri dua kali
+OK ditolak (terkunci)
+OK Judul promo berupa teks
+OK Tanggal akhir masih aktif
+OK Ubah dan validasi persentase
+OK Kolom bonus
+OK Simpan perubahan dan reset ID
+OK Simpan baru
+OK Nonaktifkan promo
+OK Tampilkan pesan kegagalan
+OK Persen dibulatkan sekali, pajak setelah diskon
+OK Diskon maksimal sebesar tagihan
+OK Bonus mempertahankan potongan manual
+OK DP
+OK Pelunasan dengan kembalian
+OK Nominal negatif
+OK Kelebihan pembayaran transfer
+OK Pembayaran pas transfer
+OK Kelebihan pembayaran qris
+OK Pembayaran pas qris
+OK Kelebihan pembayaran kartu
+OK Pembayaran pas kartu
+OK Persentase lebih dari 100
+OK Di bawah ambang
+OK Promo nominal sebelum ambang berikutnya
+OK Periode inklusif dan urutan ID saat ambang sama
+OK Nilai bonus nol dan HPP tetap tercatat
+OK Stok barang yang dibeli tidak dapat dipakai lagi untuk bonus
+OK Bonus berserial
+OK Reservasi bonus pada nota DP
+OK Promo berubah setelah DP
+OK Perubahan harga setelah DP
+OK Jurnal wajib dalam transaksi
+OK Jumlah jurnal DP dan pelunasan
+OK ID permintaan ganda
+OK Dua sumber pembayaran
+OK Selisih nilai pembayaran
+OK Rollback jurnal bersama pembayaran
+OK Dua SN ganda pada SKU yang sama
+OK SN boleh sama pada SKU berbeda
+OK SN kosong perlu pemeriksaan
+OK SN tidak masuk keluaran
+OK Rekonsiliasi kelebihan retail
+OK Jurnal ditautkan ke finance_logs
+OK Jurnal tidak berubah selama pemeriksaan
+OK Bonus nol tidak dianggap tertagih
+LULUS  Peningkatan v6 ke v7 tanpa persetujuan, giliran atau pesan rekaan
+LULUS  Skema awal dan nilai bawaan untuk baris lama
+LULUS  Skema sebagian dan data promo lama dipertahankan
+LULUS  Dua kali eksekusi tidak menulis ulang riwayat
+LULUS  Peningkatan v1 ke v7 menambahkan jurnal, riwayat unit dan koreksi
+LULUS  Peningkatan v2 tidak menebak status part dan SN lama
+LULUS  Peningkatan v3, pengulangan dan penolakan skema koreksi rusak
+LULUS  Peningkatan v4 tidak memberi waktu UTC rekaan pada pengeluaran lama
+LULUS  Peningkatan v5 tidak membuat bukti atau persetujuan rekaan
+LULUS  Kegagalan setelah ALTER memulihkan seluruh perubahan
+LULUS  Skema bertanda lengkap yang tidak konsisten ditolak
+LULUS  Database asing dan versi lebih baru ditolak
+12/12 uji migrasi lulus.
+LULUS TARGET  A01 Instalasi tanpa SQL manual
+LULUS TARGET  A03 Bonus servis
+LULUS TARGET  A04 Kembalian servis dan retail
+[OK] Pemeriksaan Sprint 03 selesai.
+LULUS TARGET  A01 Instalasi tanpa SQL manual
+LULUS TARGET  A03 Bonus servis
+LULUS TARGET  A04 Kembalian servis dan retail
+LULUS TARGET  A05 Stok terakhir yang telah dipesan
+✔ A06 Pembatalan, pelepasan sekali, DP retail dan pelunasan (3818.2795ms)
+✔ A06 SN bukan milik nota dan data lama tidak dilepas otomatis (1273.5022ms)
+✔ A06 Pemasangan, pembatalan dan karantina tidak menambah stok bebas (1842.4835ms)
+✔ A06 Hapus part, kunci DP dan catat satu penjualan servis (2327.1537ms)
+✔ A06 Kegagalan log membatalkan pelepasan dan penghapusan rincian (1458.8812ms)
+✔ T15 Stok awal, masuk, keluar, penyesuaian dan PO divalidasi per SN (2511.1345ms)
+✔ T16 Dua proses kasir memperebutkan satu unit berserial (1332.9839ms)
+✔ T13 Pemulihan terpisah dan rekonsiliasi v7 beserta lampiran (1523.7878ms)
+ℹ pass 8
+ℹ fail 0
+ℹ skipped 0
+[OK] Uji otomatis stok, harga, transaksi dan rekonsiliasi selesai.
+✔ T18 Servis mengulang hasil awal meski DP sudah dilunasi (2054.684ms)
+✔ T18 Dua proses mengirim DP retail yang sama dan hanya satu menerima uang (1584.6865ms)
+✔ T18 Harga dan pelanggan retail berubah sesudah layar dibuka (1140.6925ms)
+✔ T18 Promo kedaluwarsa sebelum pembayaran dan harga DP lintas hari (1306.1079ms)
+✔ T18 Bukti gagal, nominal pecahan, metode salah dan kelebihan nontunai (1810.5644ms)
+✔ T19 DP dan nota final terkunci dari kedua jalur sunting (3789.0707ms)
+✔ T17 Gagal pada keuangan, jurnal atau audit membatalkan seluruh pembayaran service (1427.146ms)
+✔ T17 Gagal pada keuangan, jurnal atau audit membatalkan seluruh pembayaran sale (1838.7768ms)
+✔ T20 Retur sebagian dibatasi per baris dan pengulangan tidak menggandakan mutasi (3411.1409ms)
+✔ T20 Pengembalian DP servis melepas reservasi dan mengarantina part terpasang (1989.3358ms)
+✔ T20 DP retail dilepas sekali tanpa menaikkan fisik (2093.9299ms)
+✔ T20 Penolakan oleh admin kedua mempertahankan dana dan reservasi (1970.3946ms)
+✔ T20 Retur bonus tidak menambah uang keluar atau mengubah harga asal (925.2091ms)
+✔ T20 Gagal mencatat retur SN membatalkan perubahan unit hingga admin mencoba lagi (1802.4183ms)
+ℹ pass 14
+ℹ fail 0
+ℹ skipped 0
+[OK] Uji pembayaran, pengulangan, koreksi dan alur stok selesai.
+LULUS  Peran dan reset tersinkron untuk admin
+LULUS  Sesi admin bebas dari pengalihan setelah pembaruan
+LULUS  Sesi admin yang dinonaktifkan ditolak
+LULUS  Peran dan reset tersinkron untuk kasir
+LULUS  Sesi kasir bebas dari pengalihan setelah pembaruan
+LULUS  Sesi kasir yang dinonaktifkan ditolak
+LULUS  Peran dan reset tersinkron untuk teknisi
+LULUS  Sesi teknisi bebas dari pengalihan setelah pembaruan
+LULUS  Sesi teknisi yang dinonaktifkan ditolak
+LULUS  Akun tidak ditemukan
+LULUS  Peran tidak terdaftar
+LULUS  Halaman ganti sandi dapat dibuka
+LULUS  Aksi ganti sandi diizinkan
+LULUS  Tindakan lain ditunda selama reset
+LULUS  Audit hanya berisi atribut bisnis yang diperbolehkan
+LULUS  Teks bebas tidak masuk log audit
+✔ Hitung berkas Git tanpa memaparkan nama privat (0.9483ms)
+✔ Inventaris agregat tidak mengubah database dan menyamarkan bukti (33.8618ms)
+✔ Tidak membuat database baru ketika berkas hilang (14.4193ms)
+✔ WAL kosong tidak dihitung sebagai transaksi tertunda (15.6133ms)
+✔ T07 PHP memanggil pembuat dan daftar cadangan pada salinan sintetis (372.3334ms)
+✔ T07 salinan lengkap, cermin dan pemulihan ke lokasi baru (187.1582ms)
+✔ T07 konflik penulis, tujuan bertumpuk dan ID asing ditolak (45.3682ms)
+✔ T07 bukti yang hilang menahan publikasi dan kunci dilepas (29966.2653ms)
+✔ T07 hanya tujuh set valid aktif, cadangan lama tetap tersedia di arsip (9941.8077ms)
+✔ Latihan mencakup transaksi WAL, tidak mengubah sumber dan tidak menyalin sesi (189.2477ms)
+✔ Perubahan dan kehilangan lampiran sesudah backup terdeteksi (113.6564ms)
+✔ Lampiran yang sudah hilang pada sumber perlu ditinjau (92.1753ms)
+✔ Tujuan di dalam proyek, webroot, dan repositori ditolak (37.0389ms)
+✔ Jurnal aktif atau database hilang tidak menghasilkan cadangan (38.1398ms)
+✔ Referensi foto hanya dibandingkan dengan nama lokal, tanpa membuka URL (0.2507ms)
+✔ Daftar izin menolak data, file baru yang belum ditinjau dan jalur relatif (1.1246ms)
+✔ Paket terpisah meninggalkan data toko dan sumber tetap sama (1383.9217ms)
+✔ Pemeriksaan ulang menolak tambahan data atau perubahan kode (1461.4652ms)
+✔ Berkas wajib hilang atau tujuan tidak aman ditolak (189.7704ms)
+ℹ pass 19
+ℹ fail 0
+ℹ skipped 0
+✔ U02 U07 Periode lokal 23.59 dan 00.01, metode DP, kembalian dan pengakuan penjualan (1984.3407ms)
+✔ T21 T22 Penjualan Rp480.000, HPP Rp210.000, hasil usaha Rp220.000 dan PO Rp70.000 (2037.479ms)
+✔ T22 Bulan khusus retail, bulan khusus biaya, bulan kosong dan kolom CSV (1721.1767ms)
+✔ U02 Bonus servis dibebankan sekali saat lunas (900.7159ms)
+✔ U03 Retur sebagian membalik HPP layak jual, karantina menahan pembalikan (1776.6371ms)
+✔ T21 U03 Penerimaan 4 dan 6, pengulangan, ongkir sekali, pembayaran pemasok terpisah (2094.4437ms)
+✔ T21 Ongkir barang gratis dibagi per unit dan tidak dihitung dua kali (793.4512ms)
+✔ T23 Data lama, pembayaran berlebih, biaya PO lama dan selisih mutasi ditandai tanpa menggeser waktu (536.596ms)
+✔ T21 Pengulangan beban dan kegagalan audit penghapusan bersifat atomik (897.8721ms)
+✔ U02 Tagihan nol di kedua kasir tanpa kas semu atau mutasi ganda (1617.7735ms)
+ℹ pass 10
+ℹ fail 0
+ℹ skipped 0
+U07 tiket | n=20 | p95 360 ms | batas 2000 ms
+U07 barang | n=20 | p95 233 ms | batas 2000 ms
+U07 pembayaran | n=20 | p95 234 ms | batas 3000 ms
+[OK] Uji laporan, rekonsiliasi dan beban lokal selesai. Validasi toko tetap diperlukan.
+[OK] Uji penerimaan, pelanggan, estimasi, pemeriksaan akhir dan regresi selesai.
+OK font dan ikon lokal
+OK kamera sintetis
+OK unggah gagal, draf pulih setelah reload, PIN tidak disimpan
+OK tanda tangan kosong ditolak, retry setelah putus tidak menggandakan tiket
+OK QR lokal dan nota lama mempertahankan syarat
+Workshop width [356, 356]
+OK estimasi jasa dan part
+OK uji ulang dan kesiapan via browser
+OK detail pelanggan
+OK pembayaran, penyerahan wakil, tinjauan klaim
+OK QR lokal bukti pembayaran
+OK respons PO terputus dua kali, satu PO, satu baris, total 70.000
+OK buka kas, PO, setuju dan terima 4 + 6
+OK pengulangan webhook lokal
+OK percakapan lokal 60 pesan
+OK salinan retail, jurnal dan stok tetap
+OK selisih QRIS meski uang fisik cocok, tinjauan pemilik, jurnal tetap
+PDF A4 3 [1233, 1208, 405]
+widths beyond viewport []
+External requests []
+[OK] U01-U07 lokal selesai. Bukti toko dan keputusan pemilik tetap diperlukan.
+teknisi | 5 menu | 0 catatan
+kasir | 15 menu | 0 catatan
+admin | 19 menu | 0 catatan
+[OK] Sprint 13 lokal lulus. Rilis toko tetap menunggu verifikasi pemilik.

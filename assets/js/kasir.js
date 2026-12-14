@@ -10,11 +10,27 @@ const PROOF_REQUIRED_METHODS = ['qris', 'transfer', 'debit', 'kredit', 'lainnya'
 document.addEventListener('DOMContentLoaded', () => {
     initRupiahInputs();
     initTransferProofUploader();
+    const searchBox = document.querySelector('.sk-find-box');
+    const results = document.getElementById('service-search-results');
+    const input = document.getElementById('service-search-input');
+    searchBox.addEventListener('focusout', e => {
+        if (!searchBox.contains(e.relatedTarget)) results.classList.remove('show');
+    });
+    searchBox.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            results.classList.remove('show');
+            input.focus();
+        }
+        if (e.key === 'ArrowDown' && e.target === input) {
+            e.preventDefault();
+            results.querySelector('[tabindex="0"]')?.focus();
+        }
+    });
 
     // Preload dari URL ?service_id=
     const sid = parseInt(new URLSearchParams(window.location.search).get('service_id'));
     if (sid) {
-        searchServiceById(sid);
+        selectServiceId(sid);
     }
 
     // Kalkulator: bayar → kembalian realtime
@@ -49,6 +65,11 @@ function searchService(q) {
         const services = serviceRes.success ? (serviceRes.data?.services || []) : [];
         const customers = customerRes.success ? (customerRes.data || []) : [];
 
+        if (!serviceRes.success && !customerRes.success) {
+            results.textContent='Pencarian gagal. Periksa koneksi ke server toko lalu coba lagi.';
+            results.classList.add('show');
+            return;
+        }
         if (!services.length && !customers.length) {
             results.innerHTML = `<div class="autocomplete-item text-muted">
                 <span class="material-symbols-outlined" style="display:inline-block;font-size:20px;vertical-align:middle;margin-right:8px">search_off</span>
@@ -127,39 +148,37 @@ async function loadLatestServiceByCustomer(customerId) {
     await selectServiceId(targetService.id);
 }
 
-async function searchServiceById(id) {
-    const res = await api(`${BASE_URL}/api/kasir.php?action=summary&id=${id}`);
-    if (res.success) {
-        renderBill(res.data);
-        // hide search area
-        document.getElementById('search-area')?.classList.add('hidden');
-        document.getElementById('bill-area')?.classList.remove('hidden');
-    } else {
-        toast.error(res.message);
-    }
-}
-
 async function loadService(id) {
     document.getElementById('service-search-results').classList.remove('show');
     selectServiceId(id);
 }
 
+let billRequest = 0;
 async function selectServiceId(id) {
-    currentServiceId = id;
-    document.getElementById('kasir-service-id').value = id;
-
-    const res = await api(`${BASE_URL}/api/kasir.php?action=summary&id=${id}`);
-    if (!res.success) { toast.error(res.message); return; }
-
+    const request = ++billRequest;
+    const loading = document.getElementById('bill-loading');
+    // Jangan terima input pada tagihan Rp0 sementara ringkasan belum dimuat.
+    for (const area of ['search-area', 'bill-area', 'payment-form-area']) {
+        document.getElementById(area).classList.add('hidden');
+    }
+    loading.hidden = false;
+    const res = await api(BASE_URL + '/api/kasir.php?action=summary&id=' + encodeURIComponent(id));
+    if (request !== billRequest) return;
+    loading.hidden = true;
+    if (!res.success) {
+        resetKasir();
+        toast.error(res.message || 'Tagihan gagal dimuat. Coba pilih tiket lagi.');
+        return;
+    }
     renderBill(res.data);
-    document.getElementById('search-area')?.classList.add('hidden');
-    document.getElementById('bill-area')?.classList.remove('hidden');
-    window.history.replaceState({}, '', `?service_id=${id}`);
+    document.getElementById('bill-area').classList.remove('hidden');
+    window.history.replaceState({}, '', '?service_id=' + currentServiceId);
 }
 
 // ── Render Tagihan ────────────────────────────────────────────────────────────
 function renderBill(data) {
     currentBill = data;
+    currentServiceId = Number(data.service.id);
 
     const s      = data.service;
     const parts  = data.parts || [];
@@ -195,6 +214,10 @@ function renderBill(data) {
 
     // Totals
     updateTotals(data.total_parts, data.service_fee, data.discount, data.dp_amount);
+    if (s.status === 'batal') {
+        document.getElementById('sisa-tagihan').textContent = 'Rp 0';
+        document.getElementById('total-bill-big').textContent = 'Rp 0';
+    }
 
     // Payment
     document.getElementById('bayar-input').value = '';
@@ -214,14 +237,29 @@ function renderBill(data) {
 
     // Lunas indicator
     const isPaid = s.payment_status === 'lunas';
-    document.getElementById('payment-form-area').classList.toggle('hidden', isPaid);
+    const handoff = document.getElementById('paid-handoff');
+    handoff.hidden = !isPaid || s.status !== 'siap_diambil';
+    if (!handoff.hidden) handoff.href = BASE_URL+'/garansi.php?tab=pengambilan&handoff='+s.id;
+    document.getElementById('service-review').hidden = true;
+    const locked = s.payment_status !== 'belum_bayar';
+    if (!locked && s.status !== 'batal') recalcTotal();
+    else if (document.getElementById('promo-label')) document.getElementById('promo-label').style.display = 'none';
+    document.getElementById('fee-input').readOnly = locked;
+    document.getElementById('disc-input').readOnly = locked;
+    document.getElementById('payment-form-area').classList.toggle('hidden', isPaid || s.status === 'batal');
     document.getElementById('paid-notice').classList.toggle('hidden', !isPaid);
 
-    if (isPaid) {
+    if (s.status === 'batal') {
+        document.getElementById('bill-payment-note').textContent = s.payment_status === 'dikembalikan' ? 'DP sudah dikembalikan.' : 'Servis dibatalkan.';
+    } else if (isPaid) {
         document.getElementById('bill-payment-note').textContent =
             `Servis ini sudah lunas. Pembayaran terakhir tercatat ${formatDateTimeLocal(s.paid_at)}.`;
         document.getElementById('paid-notice-detail').innerHTML =
             `Lunas <strong>${escHtml(getPayMethodLabelJS(s.payment_method))}</strong> — ${escHtml(formatDateTimeLocal(s.paid_at))} — ${escHtml(formatRupiah(Number(s.paid_amount || data.total_bill || 0)))}`;
+        if (data.refunded > 0) {
+            document.getElementById('bill-payment-note').textContent +=
+                ' Dana kembali ' + formatRupiah(data.refunded) + ' · Bersih ' + formatRupiah(s.paid_amount-data.refunded);
+        }
     } else if (s.payment_status === 'dp') {
         const sisa = Math.max(0, Number(data.total_bill || 0) - Number(s.paid_amount || 0));
         document.getElementById('bill-payment-note').textContent =
@@ -251,25 +289,42 @@ async function recalcTotal() {
     let disc = parseFloat(document.getElementById('disc-input').value.replace(/[^0-9]/g,'')) || 0;
     
     // Evaluate promo
-    const currentNet = currentBill.total_parts + fee;
+    const currentNet = Number(currentBill.total_parts || 0) + Number(fee || 0);
+    const activeBill = currentBill;
+    const revision = (activeBill.promoRevision || 0) + 1;
+    activeBill.promoRevision = revision;
+    activeBill.quotedTotal = null;
     try {
         const formData = new FormData();
         formData.append('total', currentNet);
+        const manualValue = activeBill.autoDiscount === Number(disc) ? 0 : Number(disc || 0);
+        formData.append('discount', String(manualValue));
+        formData.append('service_fee', String(fee || 0));
+        formData.append('service_id', String(activeBill.service?.id || activeBill.service_id || 0));
         const res = await api(`${BASE_URL}/api/promotions.php?action=evaluate`, {
             method: 'POST',
             body: formData
         });
         
+        if (activeBill !== currentBill || activeBill.promoRevision !== revision) return;
         let promoText = '';
+        if (res.success && res.data) {
+            disc = Number(res.data.discount);
+            activeBill.quotedTotal = Number(res.data.total);
+            activeBill.autoDiscount = res.promo && res.promo.type !== 'free_item' ? disc : null;
+            document.getElementById('disc-input').value = disc ? disc.toLocaleString('id-ID') : '';
+        } else {
+            promoText = res.message || 'Promo tidak dapat diverifikasi. Periksa kembali sebelum membayar.';
+        }
         if (res.success && res.promo) {
             if (res.promo.type === 'free_item' && res.promo.reward_item_details) {
                 promoText = `Promo Aktif: Gratis ${res.promo.reward_item_details.name} (Bonus diproses setelah kasir)`;
             } else if (res.promo.type === 'discount_nominal') {
-                disc = parseFloat(res.promo.reward_value);
+                disc = Number(res.data.discount);
                 document.getElementById('disc-input').value = disc.toLocaleString('id-ID');
                 promoText = `Promo Aktif: Diskon Rp${disc.toLocaleString('id-ID')}`;
             } else if (res.promo.type === 'discount_percent') {
-                disc = currentNet * (parseFloat(res.promo.reward_value) / 100);
+                disc = Number(res.data.discount);
                 document.getElementById('disc-input').value = disc.toLocaleString('id-ID');
                 promoText = `Promo Aktif: Diskon ${res.promo.reward_value}%`;
             }
@@ -290,6 +345,7 @@ function calcKembalian() {
     const sisa   = getSisaTagihan();
     const bayar  = parseFloat(document.getElementById('bayar-input').value.replace(/[^0-9]/g,'')) || 0;
     const kembal = Math.max(0, bayar - sisa);
+    paymentPreview('service-review', getCurrentPaymentMethod(), sisa, bayar);
     document.getElementById('kembalian-display').textContent = 'Rp ' + Number(kembal).toLocaleString('id-ID');
     document.getElementById('kembalian-display').style.color = kembal > 0 ? 'var(--status-success)' : 'var(--text-muted)';
 }
@@ -317,6 +373,7 @@ function selectPayMethod(method) {
     document.getElementById('pay-method-val').value = method;
     document.querySelectorAll('.pay-method-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.method === method);
+        b.setAttribute('aria-pressed', String(b.dataset.method === method));
     });
 
     const proofWrap = document.getElementById('transfer-proof-wrap');
@@ -329,6 +386,8 @@ function selectPayMethod(method) {
     // QRIS / Transfer: tidak perlu hitung kembalian
     const noChange = ['qris', 'transfer', 'debit', 'kredit', 'lainnya'];
     document.getElementById('kembalian-row').classList.toggle('hidden', noChange.includes(method));
+    document.querySelector('.sk-cash-options').classList.toggle('exact-only', noChange.includes(method));
+    calcKembalian();
 }
 
 // ── Submit Pembayaran ─────────────────────────────────────────────────────────
@@ -341,55 +400,45 @@ async function submitPayment(isDP = false) {
     const fee       = parseFloat(document.getElementById('fee-input').value.replace(/[^0-9]/g,'')) || 0;
     const disc      = parseFloat(document.getElementById('disc-input').value.replace(/[^0-9]/g,'')) || 0;
     const sisa      = getSisaTagihan();
-    const btn       = document.getElementById(isDP ? 'btn-dp' : 'btn-bayar');
-
-    if (!serviceId)   { toast.error('Pilih servis terlebih dahulu'); return; }
+    if (!serviceId || serviceId !== Number(currentBill.service?.id)) { toast.error('Pilih servis terlebih dahulu'); return; }
+    if (currentBill.quotedTotal === null) { toast.error('Tunggu pengecekan harga dan promo.'); return; }
+    if (currentBill.uploading) { toast.error('Tunggu unggahan bukti selesai.'); return; }
     if (!method_)     { toast.error('Pilih metode pembayaran'); return; }
     if (methodNeedsProof(method_) && !receiptPhoto) {
         toast.error('Upload bukti pembayaran untuk metode non-tunai terlebih dahulu');
         return;
     }
-    if (bayar <= 0)   { toast.error('Masukkan jumlah pembayaran'); return; }
+    if (bayar <= 0 && sisa > 0) { toast.error('Masukkan jumlah pembayaran'); return; }
+    if (sisa === 0 && !isDP && !bayar && method_ === 'tunai'
+        && !confirm('Selesaikan nota Rp0 tanpa menerima uang?')) return;
     if (!isDP && bayar < sisa) {
         toast.error(`Pembayaran kurang. Sisa tagihan: Rp ${Number(sisa).toLocaleString('id-ID')}`);
         return;
     }
 
-    btn.disabled = true;
-    btn.textContent = 'Memproses...';
+    const bill = currentBill;
 
     const payload = {
         service_id:     serviceId,
         payment_method: method_,
         paid_amount:    bayar,
+        expected_total: sisa + Number(bill.dp_amount || 0),
+        expected_paid: Number(bill.dp_amount || 0),
+        expected_version: bill.service.version,
         service_fee:    fee,
-        discount:       disc,
+        discount:       bill.autoDiscount === disc ? 0 : disc,
         receipt_photo:  methodNeedsProof(method_) ? (receiptPhoto || null) : null,
         is_dp:          isDP ? 1 : 0,
     };
 
-    const res = await api(`${BASE_URL}/api/kasir.php`, { method: 'POST', body: payload });
-
-    btn.disabled = false;
-    btn.textContent = isDP ? '💾 Simpan DP' : '✅ Bayar Sekarang';
-
-    if (!res.success) { toast.error(res.message); return; }
-
-    toast.success(res.message);
-
-    // Show receipt & WA
-    setTimeout(() => {
-        if (res.data.kembalian > 0) {
-            showKembalianModal(res.data.kembalian);
-        }
-        if (res.data.wa_sent) {
-            toast.success('Nota WA terkirim otomatis ke pelanggan');
-        } else if (res.data.wa_link) {
-            setTimeout(() => showWAReceiptPrompt(res.data.wa_link), 1500);
-        }
-        // Reload bill
-        selectServiceId(serviceId);
-    }, 800);
+    return submitTransaction('service:' + serviceId, `${BASE_URL}/api/kasir.php?action=pay`, payload,
+        document.querySelectorAll('#btn-bayar, #btn-dp'), async result => {
+            if (bill !== currentBill) return;
+            document.getElementById('bayar-input').value = '';
+            await selectServiceId(serviceId);
+            if (result.kembalian > 0) showKembalianModal(result.kembalian);
+            if (result.wa_link) setTimeout(() => showWAReceiptPrompt(result.wa_link), 1500);
+        });
 }
 
 function showKembalianModal(kembalian) {
@@ -466,6 +515,19 @@ function printReceipt() {
 }
 
 function resetKasir() {
+    ++billRequest;
+    document.getElementById('kasir-service-id').value = '';
+    document.getElementById('bill-loading').hidden = true;
+    document.getElementById('payment-form-area').classList.add('hidden');
+    document.getElementById('bayar-input').value = '';
+    document.getElementById('pay-method-val').value = '';
+    document.getElementById('transfer-proof-wrap').classList.add('hidden');
+    document.getElementById('kembalian-row').classList.remove('hidden');
+    document.querySelector('.sk-cash-options').classList.remove('exact-only');
+    document.querySelectorAll('.pay-method-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-pressed','false');
+    });
     currentServiceId = null;
     currentBill      = {};
     clearTransferProof(false);
@@ -473,6 +535,7 @@ function resetKasir() {
     document.getElementById('search-area')?.classList.remove('hidden');
     document.getElementById('bill-area')?.classList.add('hidden');
     document.getElementById('service-search-input').value = '';
+    document.getElementById('service-search-input').focus();
     window.history.replaceState({}, '', window.location.pathname);
 }
 
@@ -503,6 +566,9 @@ async function uploadTransferProofFile(file) {
         return;
     }
 
+    const bill = currentBill;
+    if (bill.uploading) return;
+    clearTransferProof(false);
     if (!file.type?.startsWith('image/')) {
         toast.error('File bukti harus berupa gambar');
         return;
@@ -516,7 +582,10 @@ async function uploadTransferProofFile(file) {
     fd.append('service_id', String(serviceId));
     fd.append('payment_method', getCurrentPaymentMethod());
 
+    bill.uploading = true;
     const res = await api(`${BASE_URL}/api/kasir.php?action=upload-proof`, { method: 'POST', body: fd });
+    bill.uploading = false;
+    if (bill !== currentBill) return;
     if (!res.success) {
         if (statusEl) statusEl.textContent = '';
         toast.error(res.message || 'Gagal upload bukti pembayaran');
@@ -532,6 +601,7 @@ async function uploadTransferProofFile(file) {
         return;
     }
 
+    bill.service.version = res.data.version;
     setTransferProof(path, url, 'Bukti pembayaran siap dipakai untuk transaksi');
     toast.success('Bukti pembayaran berhasil diupload');
 }
@@ -601,7 +671,10 @@ function updateProofHPActions(method = '') {
     btnHp.classList.remove('pointer-events-none', 'opacity-50');
 
     if (qrWrap && qrImg) {
-        qrImg.src = `https://chart.googleapis.com/chart?chs=240x240&cht=qr&chl=${encodeURIComponent(hpUrl)}&choe=UTF-8`;
+        const code=qrcode(0,'M');
+        code.addData(hpUrl);
+        code.make();
+        qrImg.src=code.createDataURL(6,24);
         qrWrap.classList.remove('hidden');
     }
 }
@@ -615,21 +688,12 @@ async function submitPengeluaran() {
     if (!desc) { toast.error('Keterangan pengeluaran wajib diisi'); return; }
     if (amt <= 0) { toast.error('Jumlah harus lebih dari 0'); return; }
 
-    btn.disabled = true;
-    const res = await api(`${BASE_URL}/api/finance.php`, {
-        method: 'POST',
-        body: { type: 'pengeluaran', description: desc, amount: amt }
-    });
-    btn.disabled = false;
-
-    if (res.success) {
-        toast.success('Pengeluaran berhasil disimpan');
-        closeModal('modal-expense');
-        document.getElementById('expense-desc').value = '';
-        document.getElementById('expense-amount').value = '';
-    } else {
-        toast.error(res.message);
-    }
+    await submitTransaction('finance:expense', BASE_URL + '/api/finance.php',
+        {type:'pengeluaran',description:desc,amount:amt,method:'tunai'}, [btn], () => {
+            closeModal('modal-expense');
+            document.getElementById('expense-desc').value = '';
+            document.getElementById('expense-amount').value = '';
+        });
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -642,7 +706,7 @@ function getStatusColorJS(s) {
     return map[s] || 'secondary';
 }
 function getPayStatusLabelJS(s) {
-    return {belum_bayar:'Belum Bayar',dp:'DP / Cicil',lunas:'Lunas'}[s] || s;
+    return {belum_bayar:'Belum Bayar',dp:'DP / Cicil',lunas:'Lunas',dikembalikan:'DP dikembalikan'}[s] || s;
 }
 function getPayMethodLabelJS(method) {
     const map = {tunai:'Tunai',qris:'QRIS',transfer:'Transfer',debit:'Debit',kredit:'Kredit',lainnya:'Lainnya'};

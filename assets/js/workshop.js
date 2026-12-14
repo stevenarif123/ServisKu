@@ -86,10 +86,10 @@ function initDragDrop() {
     });
 }
 
-async function updateStatus(serviceId, newStatus, message, cardEl, oldStatus, targetColEl) {
+async function updateStatus(serviceId, newStatus, message, cardEl, oldStatus, targetColEl, disposition = null) {
     const res = await api(`${BASE_URL}/api/services.php?action=status&id=${serviceId}`, {
         method: 'PUT',
-        body: { status: newStatus, message }
+        body: { status: newStatus, message, disposition }
     });
 
     if (!res.success) {
@@ -106,6 +106,11 @@ async function updateStatus(serviceId, newStatus, message, cardEl, oldStatus, ta
     }
     if (cardEl && !oldStatus) {
         oldStatus = cardEl.dataset.status;
+    }
+    if (newStatus === 'batal') {
+        cardEl?.remove();
+        if (oldStatus) updateColumnCount(oldStatus, -1);
+        if (currentServiceId === serviceId) closeDetailPanel();
     }
 
     // Pindahkan card ke kolom baru di DOM (tanpa reload)
@@ -133,8 +138,9 @@ async function updateStatus(serviceId, newStatus, message, cardEl, oldStatus, ta
 
     toast.success(res.message);
 
+    filterKanban();
     // Tampilkan konfirmasi kirim WA via gateway (bukan auto-send, bukan buka wa.me)
-    if (res.data?.wa_link) {
+    if (WORKSHOP_USER.waEnabled && res.data?.wa_link) {
         // wa_link berisi pesan yang sudah di-format, kita extract phone dan kirim via gateway
         const phone = res.data?.customer_phone || '';
         const statusLabel = STATUS_LABELS[newStatus] || newStatus;
@@ -337,6 +343,7 @@ async function loadServiceDetail(id) {
     const panel = document.getElementById('detail-panel');
     const content = document.getElementById('detail-content');
 
+    toggleWorkPanel(true);
     panel?.classList.add('translate-x-0');
     panel?.classList.remove('translate-x-full');
     content.innerHTML = `
@@ -347,6 +354,7 @@ async function loadServiceDetail(id) {
     `;
 
     const res = await api(`${BASE_URL}/api/services.php?action=detail&id=${id}`);
+    if (id!==currentServiceId) return;
     if (!res.success) {
         content.innerHTML = `
             <div class="p-16 flex flex-col items-center justify-center h-full text-center">
@@ -360,6 +368,7 @@ async function loadServiceDetail(id) {
         return;
     }
 
+    if (currentServiceId!==id) return;
     const s    = res.data;
     const unit = ((s.device_brand || '') + ' ' + (s.device_model || '')).trim() || s.device_type;
     let photos = [];
@@ -430,17 +439,22 @@ async function loadServiceDetail(id) {
         <div class="mb-6 bg-surface-container-low p-4 rounded-2xl border border-outline-variant/20 shadow-sm">
             <div class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-3 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">swap_horiz</span> Ubah Status</div>
             <div class="flex flex-wrap gap-2">
-                ${STATUS_ORDER.map(st =>
+                ${nextActions(s).map(st =>
                     `<button class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm ${s.status === st ? 'bg-primary text-on-primary border border-transparent shadow-[0_4px_10px_-2px_rgba(60,96,138,0.4)]' : 'bg-surface-container-lowest text-on-surface hover:bg-surface-container hover:border-outline-variant/50 border border-outline-variant/20'}"
                         onclick="changeStatus(${s.id}, '${st}')" data-status="${st}">
                         ${STATUS_LABELS[st]}
                     </button>`
                 ).join('')}
+                ${s.payment_status === 'belum_bayar' && !['batal','diambil'].includes(s.status) ?
+                    `<button class="px-3 py-1.5 rounded-lg text-xs font-bold text-status-danger border border-status-danger/30"
+                        onclick="changeStatus(${s.id}, 'batal')" data-status="batal">Batalkan servis</button>` : ''}
             </div>
         </div>
 
+        ${workflowHistory(s)}
+
         <!-- Assign Teknisi -->
-        <div class="mb-6" id="assign-section">
+        <div class="mb-6" id="assign-section" ${WORKSHOP_USER.role==='teknisi'?'hidden':''}>
             <div class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">person_add</span> Assign Teknisi</div>
             <div class="flex gap-2">
                 <select id="tech-select" class="flex-1 px-3 py-2 bg-surface-container border border-outline-variant/30 focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-xl text-sm outline-none transition-all cursor-pointer">
@@ -457,12 +471,12 @@ async function loadServiceDetail(id) {
         <div class="mb-6 border border-outline-variant/20 rounded-2xl p-4 bg-surface-container-lowest shadow-sm" id="parts-section">
             <div class="flex justify-between items-center mb-4">
                 <div class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">build</span> Spare Part</div>
-                <button class="w-7 h-7 bg-primary text-on-primary rounded-lg shadow-sm font-bold flex items-center justify-center hover:bg-primary-dim transition-all" onclick="openAddPart(${s.id})" title="Tambah Part">
+                <button ${s.payment_status !== 'belum_bayar' || !mayDiagnose(s) || s.workflow.estimates[0]?.decision!=='approved' || !['dicek','menunggu_part','dikerjakan'].includes(s.status) ? 'hidden' : ''} class="w-7 h-7 bg-primary text-on-primary rounded-lg shadow-sm font-bold flex items-center justify-center hover:bg-primary-dim transition-all" onclick="openAddPart(${s.id})" title="Pesan part">
                     <span class="material-symbols-outlined text-[16px]">add</span>
                 </button>
             </div>
             <div id="parts-list" class="space-y-3">
-                ${renderPartsList(s.parts || [])}
+                ${renderPartsList(s.parts || [], s)}
             </div>
             <div class="mt-4 pt-3 border-t border-outline-variant/10 text-right flex items-center justify-between">
                 <span class="text-xs font-bold text-on-surface-variant">Total Parts:</span>
@@ -532,9 +546,10 @@ async function loadServiceDetail(id) {
 
     <!-- Sticky Bottom Actions -->
     <div class="sticky bottom-0 bg-surface-container-low/80 backdrop-blur-md border-t border-outline-variant/20 p-4 flex flex-wrap gap-2 shadow-[0_-4px_15px_-3px_rgba(0,0,0,0.05)]">
+        ${['admin','kasir'].includes(WORKSHOP_USER.role) ? `
         <a href="${BASE_URL}/kasir.php?service_id=${s.id}" class="flex-1 py-3 bg-primary hover:bg-primary-dim text-on-primary rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-[0_4px_12px_-2px_rgba(60,96,138,0.4)]">
             <span class="material-symbols-outlined text-[18px]">point_of_sale</span> Bayar
-        </a>
+        </a>` : ''}
         ${(s.wa_chat_link || s.wa_link) ? `
         <a href="${escHtml(s.wa_chat_link || s.wa_link)}" target="_blank" class="flex-1 py-3 bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 border border-[#25D366]/20 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors">
             <span class="material-symbols-outlined text-[18px]">chat</span> Chat WA
@@ -549,28 +564,35 @@ async function loadServiceDetail(id) {
     `;
 
     initRupiahInputs();
+    bindWorkflow(s,content);
 }
 
-function renderPartsList(parts) {
+function renderPartsList(parts, service) {
+    const open = mayDiagnose(service) && ['dicek','menunggu_part','dikerjakan'].includes(service.status);
+    const editable = open && service.payment_status === 'belum_bayar';
+    const canInstall = open && service.status==='dikerjakan' && ['belum_bayar','dp'].includes(service.payment_status);
     if (!parts.length) return '<div class="text-sm text-on-surface-variant italic font-medium">Belum ada part dimasukkan</div>';
     return parts.map(p => `
     <div class="flex justify-between items-center py-3 border-b border-outline-variant/10 last:border-0 group" data-id="${p.id}">
         <div class="flex-1">
             <div class="text-sm font-bold text-on-surface">${escHtml(p.part_name)}</div>
+            <div class="text-xs text-on-surface-variant">${service.payment_status === 'lunas' ? 'Terjual' : p.stock_state === 'terpasang' ? 'Terpasang' : p.stock_state === 'dipesan' ? 'Dipesan' : 'Perlu diperiksa'}</div>
             ${p.used_sn ? `<div class="text-[10px] font-mono text-on-surface-variant bg-surface-container w-fit px-1.5 py-0.5 rounded mt-1">SN: ${escHtml(p.used_sn)}</div>` : ''}
         </div>
         <div class="text-right flex-shrink-0 px-4">
             <div class="text-xs font-bold text-on-surface">x${p.quantity} @ Rp ${Number(p.sell_price).toLocaleString('id-ID')}</div>
             <div class="text-[10px] font-bold text-on-surface-variant mt-0.5">= Rp ${Number(p.sell_price * p.quantity).toLocaleString('id-ID')}</div>
         </div>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-status-danger bg-status-danger/10 hover:bg-status-danger hover:text-on-error transition-colors" title="Hapus" onclick="removePart(${currentServiceId}, ${p.id})">
+        ${canInstall && p.stock_state === 'dipesan' && !Number(p.is_promo_item) ? `<button class="px-2 py-1 mr-2 rounded-lg text-xs bg-primary/10 text-primary font-bold" onclick="installPart(${currentServiceId}, ${p.id})">Pasang</button>` : ''}
+        ${editable && p.stock_state ? `<button class="w-8 h-8 rounded-lg flex items-center justify-center text-status-danger bg-status-danger/10 hover:bg-status-danger hover:text-on-error transition-colors" title="Hapus" onclick="removePart(${currentServiceId}, ${p.id}, ${p.stock_state === 'terpasang'})">
             <span class="material-symbols-outlined text-[16px]">delete</span>
-        </button>
+        </button>` : ''}
     </div>`
     ).join('');
 }
 
 function closeDetailPanel() {
+    toggleWorkPanel(false);
     const panel = document.getElementById('detail-panel');
     panel?.classList.remove('translate-x-0');
     panel?.classList.add('translate-x-full');
@@ -581,14 +603,13 @@ function closeDetailPanel() {
 function changeStatus(id, newStatus) {
     // Batal butuh konfirmasi
     if (newStatus === 'batal') {
-        confirmAction('Batalkan servis ini? Stok part yang sudah dipakai akan dikembalikan.', async () => {
-            await updateStatus(id, newStatus, 'Servis dibatalkan', null, null, null);
-            loadServiceDetail(id);
+        confirmAction('Pastikan part terpasang sudah dilepas untuk karantina. Batalkan servis dan bebaskan reservasi yang belum dipasang?', async () => {
+            await updateStatus(id, newStatus, 'Servis dibatalkan', null, null, null, 'karantina');
         }, { danger: true, title: 'Batalkan Servis', confirmText: 'Ya, Batalkan' });
         return;
     }
     // Langsung update
-    updateStatus(id, newStatus, null, null, null, null).then(() => loadServiceDetail(id));
+    return updateStatus(id, newStatus, null, null, null, null);
 }
 
 // ── Assign Teknisi ─────────────────────────────────────────────────────────────
@@ -597,7 +618,16 @@ async function assignTech(serviceId) {
     const res    = await api(`${BASE_URL}/api/services.php?action=assign&id=${serviceId}`, {
         method: 'PUT', body: { technician_id: techId || null }
     });
-    if (res.success) toast.success('Teknisi berhasil di-assign');
+    if (res.success) {
+        const card=document.querySelector('.kanban-card[data-id="'+serviceId+'"]');
+        if (card) {
+            card.dataset.tech=techId || '0';
+            card.dataset.owner=TECHNICIANS.find(t=>String(t.id)===techId)?.full_name || '';
+            filterKanban();
+        }
+        toast.success('Teknisi ditugaskan');
+        await loadServiceDetail(serviceId);
+    }
     else toast.error(res.message);
 }
 
@@ -609,6 +639,7 @@ function openAddPart(serviceId) {
     document.getElementById('selected-part-id').value = '';
     document.getElementById('selected-part-name').textContent = '— Belum dipilih —';
     document.getElementById('part-qty').value = '1';
+    document.getElementById('part-qty').readOnly = false;
     document.getElementById('part-sell-price').value = '';
     document.getElementById('part-sn').value = '';
     document.getElementById('sn-field').classList.add('hidden');
@@ -682,6 +713,9 @@ function searchParts(q) {
 
 function selectPart(item) {
     const hasSerial = Number(item?.has_serial || 0) === 1;
+    document.getElementById('part-qty').readOnly = hasSerial;
+    if (hasSerial) document.getElementById('part-qty').value = '1';
+    document.getElementById('part-sn').value = '';
     document.getElementById('selected-part-id').value = item.id;
     document.getElementById('selected-part-name').textContent = `${item.name} (stok: ${item.stock} ${item.unit || 'pcs'})`;
     document.getElementById('part-sell-price').value = Number(item.sell_price || 0).toLocaleString('id-ID');
@@ -693,14 +727,15 @@ function selectPart(item) {
 async function submitAddPart() {
     const serviceId   = parseInt(document.getElementById('modal-add-part-service-id').value);
     const inventoryId = parseInt(document.getElementById('selected-part-id').value);
-    const qty         = parseInt(document.getElementById('part-qty').value);
+    const qty         = Number(document.getElementById('part-qty').value);
     const priceRaw    = document.getElementById('part-sell-price').value.replace(/[^0-9]/g, '');
     const sellPrice   = parseFloat(priceRaw) || 0;
     const usedSN      = document.getElementById('part-sn').value.trim();
     const btn         = document.getElementById('btn-add-part');
 
     if (!inventoryId) { toast.error('Pilih spare part terlebih dahulu'); return; }
-    if (qty <= 0)     { toast.error('Jumlah harus lebih dari 0'); return; }
+    if (!Number.isInteger(qty) || qty <= 0) { toast.error('Jumlah harus berupa bilangan bulat positif.'); return; }
+    if (document.getElementById('part-qty').readOnly && !usedSN) { toast.error('Masukkan nomor seri unit.'); return; }
 
     btn.disabled = true; btn.textContent = 'Menyimpan...';
     const res = await api(`${BASE_URL}/api/service-details.php?service_id=${serviceId}`, {
@@ -723,8 +758,17 @@ document.addEventListener('click', (e) => {
     }
 });
 
-async function removePart(serviceId, detailId) {
-    confirmAction('Hapus part ini dari servis? Stok akan dikembalikan.', async () => {
+function installPart(serviceId, detailId) {
+    confirmAction('Tandai part sudah dipasang? Jika dibatalkan, part akan masuk karantina.', async () => {
+        const res = await api(`${BASE_URL}/api/service-details.php?action=install&service_id=${serviceId}&detail_id=${detailId}`, { method: 'POST' });
+        if (!res.success) return toast.error(res.message);
+        toast.success(res.message);
+        loadServiceDetail(serviceId);
+    });
+}
+
+async function removePart(serviceId, detailId, installed) {
+    confirmAction(installed ? 'Lepas part dan pindahkan ke karantina?' : 'Lepaskan reservasi part ini?', async () => {
         const res = await api(`${BASE_URL}/api/service-details.php?service_id=${serviceId}&detail_id=${detailId}`, {
             method: 'DELETE'
         });
@@ -834,7 +878,7 @@ async function doSendWA(modalId, serviceId, status) {
         });
 
         if (res.success) {
-            toast.success('Pesan WA berhasil dikirim ke pelanggan');
+            toast.success('Permintaan tercatat. Periksa status di Antrean WA.');
         } else {
             toast.error(res.message || 'Gagal kirim WA');
         }
@@ -846,18 +890,112 @@ async function doSendWA(modalId, serviceId, status) {
 }
 
 // ── Filter & Search Kanban ────────────────────────────────────────────────────
-function filterKanban(q) {
-    q = q.toLowerCase().trim();
-    document.querySelectorAll('.kanban-card').forEach(card => {
-        const text = card.textContent.toLowerCase();
-        card.style.display = (q === '' || text.includes(q)) ? '' : 'none';
+function filterKanban() {
+    const q = document.getElementById('kanban-search').value.toLowerCase().trim();
+    const status = document.getElementById('work-status');
+    const tech = document.getElementById('work-tech').value;
+    const list = document.getElementById('work-list');
+    const visible = [];
+    for (const col of document.querySelectorAll('.kanban-col')) {
+        let count=0;
+        for (const card of col.querySelectorAll('.kanban-card')) {
+            const d=card.dataset;
+            const text=[d.ticket,d.customer,d.unit,d.owner,d.issue].join(' ').toLowerCase();
+            card.hidden=!!((q && !text.includes(q)) || (tech && tech!==d.tech) || (status.value && status.value!==d.status));
+            if (card.hidden) continue;
+            visible.push(d);
+            count++;
+        }
+        col.querySelector('.col-count').textContent=count;
+    }
+    visible.sort((a,b)=>b.urgent-a.urgent || a.created.localeCompare(b.created));
+    document.getElementById('work-count').textContent=visible.length+' tiket · Prioritas mendesak dan paling lama di atas';
+    list.replaceChildren();
+    function field(parent,tag,value,cls='') {
+        const item=document.createElement(tag);
+        item.className=cls;
+        item.textContent=value;
+        parent.append(item);
+        return item;
+    }
+    if (!visible.length) {
+        const empty=field(list,'div','','sk-clear');
+        field(empty,'h2',q||tech||status.value?'Tiket tidak ditemukan':'Belum ada tiket aktif');
+        if (q||tech||status.value) field(empty,'button','Hapus filter','sk-link').onclick=()=>{
+            for (const el of document.querySelectorAll('.sk-work-tools input,.sk-work-tools select')) el.value='';
+            filterKanban();
+        };
+    }
+    for (const d of visible) {
+        const row=field(list,'button','','sk-task');
+        row.type='button';
+        row.dataset.workId=d.id;
+        const unit=field(row,'span','');
+        field(unit,'strong',d.unit);
+        field(unit,'small',d.ticket+' · '+d.customer);
+        const info=field(row,'span','');
+        field(info,'span',d.issue || 'Tanpa catatan','sk-issue');
+        field(info,'small',d.owner || 'Belum ditugaskan');
+        const meta=field(row,'span','');
+        field(meta,'span',Array.from(status.options).find(opt=>opt.value===d.status)?.text || d.status,'sk-tag');
+        field(meta,'small',(d.urgent==='1'?'Mendesak · ':'')+(Number(d.days)>0?d.days+' hari':'Hari ini'),d.urgent==='1'?'text-error':'');
+        field(row,'span','chevron_right','material-symbols-outlined').setAttribute('aria-hidden','true');
+        row.onclick=()=>loadServiceDetail(Number(d.id));
+    }
+}
+
+function initWorkList() {
+    const board=document.getElementById('kanban-board');
+    const list=document.getElementById('work-list');
+    const layout=Array.from(document.querySelectorAll('[data-layout]'));
+    const key='servisku.work.'+WORKSHOP_USER.id;
+    function show(mode) {
+        board.hidden=mode!=='board';
+        list.hidden=!board.hidden;
+        layout.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.layout===mode)));
+        if (!board.hidden) window.dispatchEvent(new Event('resize'));
+    }
+    layout.forEach(btn=>btn.onclick=()=>{
+        show(btn.dataset.layout);
+        try { localStorage.setItem(key,btn.dataset.layout); } catch {}
     });
+    let initial='list';
+    try { if (localStorage.getItem(key)==='board' && innerWidth>=820) initial='board'; } catch {}
+    for (const el of document.querySelectorAll('.sk-work-tools input,.sk-work-tools select')) el.addEventListener('input',filterKanban);
+    board.addEventListener('keydown',e=>{
+        if (e.target.matches('.kanban-card') && ['Enter',' '].includes(e.key)) {
+            e.preventDefault();
+            e.target.click();
+        }
+    });
+    document.addEventListener('keydown',e=>{
+        if (e.key==='Escape' && currentServiceId && !document.querySelector('.modal-backdrop.open,dialog[open]')) closeDetailPanel();
+    },true);
+    filterKanban();
+    show(initial);
+}
+
+let workOrigin;
+function toggleWorkPanel(open) {
+    const panel=document.getElementById('detail-panel');
+    if (open!==panel.inert) return;
+    if (open) workOrigin=document.activeElement;
+    panel.inert=!open;
+    document.getElementById('work-shade').hidden=!open;
+    for (const el of document.querySelectorAll('.sk-work,.sk-bar,.sk-mobile')) el.inert=open;
+    if (open) panel.querySelector('button').focus();
+    else {
+        const row=workOrigin?.isConnected && workOrigin!==document.body ? workOrigin :
+            document.querySelector('[data-work-id="'+currentServiceId+'"]');
+        (row || document.getElementById('kanban-search')).focus({preventScroll:true});
+    }
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
     initDragDrop();
     initKanbanScrollUX();
+    initWorkList();
     // Buka detail jika ada ?id= di URL
     const urlParams = new URLSearchParams(window.location.search);
     const sid = parseInt(urlParams.get('id'));

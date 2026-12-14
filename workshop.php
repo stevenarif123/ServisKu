@@ -9,6 +9,9 @@ require_once BASE_PATH . '/includes/auth.php';
 require_once BASE_PATH . '/includes/helpers.php';
 
 requireAuth();
+require_once BASE_PATH.'/includes/service-workflow.php';
+$decisionColumn=ServiceWorkflow::available() ?
+    "(SELECT decision FROM service_estimates WHERE service_id=s.id ORDER BY revision DESC LIMIT 1)" : "NULL";
 
 $pageTitle  = 'Workshop';
 $activePage = 'workshop';
@@ -26,14 +29,14 @@ $statusGroups = [
 $allServices = db_query(
     "SELECT s.id, s.service_number, s.device_type, s.device_brand, s.device_model,
             s.status, s.priority, s.total_bill, s.created_at, s.complaint,
-            s.technician_id, s.photos,
+            s.technician_id, s.photos, $decisionColumn AS decision,
             c.name AS customer_name, c.phone AS customer_phone,
             u.full_name AS technician_name,
             (SELECT COUNT(*) FROM service_details WHERE service_id = s.id) AS parts_count
      FROM services s
      JOIN customers c ON c.id = s.customer_id
      LEFT JOIN users u ON u.id = s.technician_id
-     WHERE s.status NOT IN ('diambil','batal')
+     WHERE s.status NOT IN ('diambil','batal') AND s.deleted_at IS NULL
      ORDER BY
         CASE s.priority WHEN 'urgent' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,
         s.created_at ASC"
@@ -59,37 +62,30 @@ include BASE_PATH . '/templates/sidebar.php';
 
 
 
-<div class="flex flex-col h-[calc(100vh-64px)] w-full max-w-full overflow-hidden">
-    <!-- Page Header -->
-    <div class="px-4 md:px-8 py-6 flex-shrink-0 border-b border-surface-container-low mb-2 md:mb-4 bg-surface-container-lowest">
-        <div class="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
-            <div>
-                <h2 class="text-2xl font-bold tracking-tight text-on-surface flex items-center gap-2"><span class="material-symbols-outlined text-primary text-3xl">view_kanban</span> Workshop Kanban</h2>
-                <p class="text-on-surface-variant text-sm mt-1">
-                    <?= count($allServices) ?> servis aktif
-                    <?php $urgentCount = count(array_filter($allServices, fn($s) => $s['priority'] === 'urgent')); ?>
-                    <?php if ($urgentCount): ?>
-                        · <span class="text-error font-semibold">🔴 <?= $urgentCount ?> urgent</span>
-                    <?php endif; ?>
-                </p>
-            </div>
-            <div class="flex gap-3 items-center">
-                <div class="bg-surface-container-low px-4 py-2 rounded-xl flex items-center gap-3 border border-outline-variant/20 shadow-sm hidden md:flex min-w-[250px]">
-                    <span class="material-symbols-outlined text-on-surface-variant text-sm">search</span>
-                    <input type="text" id="kanban-search" placeholder="Cari tugas..." onkeyup="if(typeof filterKanban === 'function') filterKanban(this.value);" oninput="if(typeof filterKanban === 'function') filterKanban(this.value);" class="bg-transparent border-none focus:ring-0 text-sm w-full placeholder-on-surface-variant/50 p-0 text-on-surface outline-none">
-                </div>
-                <a href="<?= BASE_URL ?>/input-servis.php" class="px-6 py-2 rounded-xl text-sm font-semibold bg-primary text-on-primary shadow-sm hover:opacity-90 transition-all text-center flex items-center justify-center gap-2">
-                    <span class="material-symbols-outlined text-[18px]">add</span> Entri Baru
-                </a>
-            </div>
-        </div>
-        <!-- Mobile Search -->
-        <div class="mt-4 bg-surface-container-low px-4 py-2 rounded-xl flex items-center gap-3 border border-outline-variant/20 shadow-sm md:hidden">
-            <span class="material-symbols-outlined text-on-surface-variant text-sm">search</span>
-            <input type="text" placeholder="Cari tugas..." onkeyup="if(typeof filterKanban === 'function') filterKanban(this.value);" oninput="if(typeof filterKanban === 'function') filterKanban(this.value);" class="bg-transparent border-none focus:ring-0 text-sm w-full placeholder-on-surface-variant/50 p-0 outline-none" id="kanban-search-mobile">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/service-workflow.css">
+<div class="sk-page sk-work">
+    <header class="sk-head">
+        <h1>Workshop</h1>
+        <?php if (isKasir()): ?><a href="<?= BASE_URL ?>/input-servis.php" class="sk-button"><span class="material-symbols-outlined">add</span>Terima servis</a><?php endif; ?>
+    </header>
+    <div class="sk-work-tools">
+        <input type="search" id="kanban-search" aria-label="Cari tiket, pelanggan atau unit" placeholder="Cari tiket, pelanggan atau unit">
+        <select id="work-status" aria-label="Status servis">
+            <option value="">Semua status</option>
+            <?php foreach ($statusGroups as $key=>$info): ?><option value="<?= $key ?>"><?= $info['label'] ?></option><?php endforeach ?>
+        </select>
+        <select id="work-tech" aria-label="Penugasan teknisi">
+            <option value="">Semua teknisi</option>
+            <option value="0">Belum ditugaskan</option>
+            <?php foreach ($technicians as $tech): ?><option value="<?= (int)$tech['id'] ?>"><?= htmlspecialchars($tech['full_name']) ?></option><?php endforeach ?>
+        </select>
+        <div class="sk-switch" role="group" aria-label="Tampilan Workshop">
+            <button type="button" data-layout="list" aria-pressed="true">Daftar</button>
+            <button type="button" data-layout="board" aria-pressed="false">Papan</button>
         </div>
     </div>
-
+    <p role="status" id="work-count"></p>
+    <div id="work-list" class="sk-panel"></div>
     <!-- Kanban Board Surface -->
     <div class="flex-1 pb-6 min-h-0 select-none overflow-x-auto overflow-y-hidden kanban-scroll-container" id="kanban-board">
         <div class="flex gap-4 md:gap-6 h-full w-max min-w-max pb-4 items-stretch kanban-scroll-track">
@@ -133,6 +129,16 @@ include BASE_PATH . '/templates/sidebar.php';
                         
                         <!-- Card -->
                         <div class="bg-surface-container-lowest p-3.5 rounded-xl shadow-sm hover:shadow-md transition-all cursor-grab kanban-card active:cursor-grabbing <?= $borderStyle ?>"
+                             tabindex="0" role="button"
+                             data-customer="<?= htmlspecialchars($svc['customer_name'], ENT_QUOTES) ?>"
+                             data-ticket="<?= htmlspecialchars($svc['service_number'], ENT_QUOTES) ?>"
+                             data-unit="<?= htmlspecialchars($unit, ENT_QUOTES) ?>"
+                             data-tech="<?= (int)$svc['technician_id'] ?>"
+                             data-owner="<?= htmlspecialchars($svc['technician_name'] ?? '', ENT_QUOTES) ?>"
+                             data-issue="<?= htmlspecialchars($svc['complaint'] ?? '', ENT_QUOTES) ?>"
+                             data-created="<?= htmlspecialchars($svc['created_at'], ENT_QUOTES) ?>"
+                             data-urgent="<?= (int)$isUrgent ?>"
+                             data-days="<?= (int)$daysOld ?>"
                              data-id="<?= $svc['id'] ?>"
                              data-status="<?= $svc['status'] ?>"
                              onclick="loadServiceDetail(<?= $svc['id'] ?>)">
@@ -142,6 +148,9 @@ include BASE_PATH . '/templates/sidebar.php';
                                 <span class="text-[10px] text-on-surface-variant font-mono font-bold tracking-tight">#<?= htmlspecialchars($svc['service_number']) ?></span>
                             </div>
                             
+                            <?php if ($svc['decision']): ?>
+                                <p class="flow-label"><?= ['pending'=>'Menunggu persetujuan','approved'=>'Estimasi disetujui','rejected'=>'Estimasi ditolak'][$svc['decision']] ?? '' ?></p>
+                            <?php endif; ?>
                             <h4 class="font-bold text-on-surface text-sm truncate" title="<?= htmlspecialchars($unit) ?>"><?= htmlspecialchars(truncate($unit, 28)) ?></h4>
                             <p class="text-xs text-on-surface-variant font-medium mt-0.5 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">person</span> <?= htmlspecialchars(truncate($svc['customer_name'], 20)) ?></p>
                             <p class="text-[11px] text-on-surface-variant mt-2 line-clamp-2 leading-relaxed opacity-90"><?= htmlspecialchars($svc['complaint']) ?></p>
@@ -184,15 +193,15 @@ include BASE_PATH . '/templates/sidebar.php';
     </div>
 </div>
 
-<!-- Detail Panel (Right Sidebar) -->
-<div class="fixed inset-y-0 right-0 z-40 w-full sm:w-[400px] md:w-[480px] bg-surface-container-lowest border-l border-outline-variant/20 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col pt-16 md:pt-0" id="detail-panel">
+<div id="work-shade" hidden onclick="closeDetailPanel()"></div>
+<div class="fixed inset-y-0 right-0 z-40 w-full sm:w-[400px] md:w-[480px] bg-surface-container-lowest border-l border-outline-variant/20 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col " id="detail-panel" role="dialog" aria-label="Detail servis" aria-modal="true" inert>
     
     <div class="p-6 border-b border-outline-variant/20 flex justify-between items-center bg-surface-container-low/30 backdrop-blur-md sticky top-0 z-10">
         <h3 class="text-lg font-bold text-on-surface flex items-center gap-2">
             <span class="material-symbols-outlined text-primary bg-primary/10 rounded-lg p-1.5" style="font-size:20px;">info</span> 
             Detail Servis
         </h3>
-        <button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors" onclick="closeDetailPanel()">
+        <button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors" aria-label="Tutup detail" onclick="closeDetailPanel()">
             <span class="material-symbols-outlined text-[18px]">close</span>
         </button>
     </div>
@@ -253,7 +262,7 @@ include BASE_PATH . '/templates/sidebar.php';
 
             <div class="hidden" id="sn-field">
                 <label class="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-1.5">Serial Number Part</label>
-                <input type="text" id="part-sn" class="w-full px-4 py-2.5 bg-surface-container border border-outline-variant/30 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-sm font-mono transition-all outline-none" placeholder="SN part yang dipasang">
+                <input type="text" id="part-sn" class="w-full px-4 py-2.5 bg-surface-container border border-outline-variant/30 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-sm font-mono transition-all outline-none" placeholder="Satu nomor seri per unit">
             </div>
         </div>
         <div class="p-5 border-t border-outline-variant/20 bg-surface-container-low flex justify-end gap-3">
@@ -266,8 +275,9 @@ include BASE_PATH . '/templates/sidebar.php';
 
 
 <?php
-$inlineScript = "const TECHNICIANS = " . json_encode($technicians) . ";";
-$extraScripts = ['/assets/js/workshop.js'];
+$inlineScript = 'const TECHNICIANS = '.json_encode($technicians,JSON_HEX_TAG).'; const WORKSHOP_USER = '.
+    json_encode(['role'=>currentRole(),'id'=>currentUser()['id'],'zone'=>SHOP_TIMEZONE,'waEnabled'=>$waGatewayEnabled]).';';
+$extraScripts = array_map(static fn($file)=>$file.'?v='.filemtime(BASE_PATH.$file),['/assets/js/service-workflow.js','/assets/js/workshop.js']);
 include BASE_PATH . '/templates/footer.php';
 ?>
 

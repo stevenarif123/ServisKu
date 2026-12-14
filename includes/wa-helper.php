@@ -116,100 +116,9 @@ function generateMaintenanceReminderLink(array $customer, array $lastService): ?
     return generateWALink($customer['phone'], $message);
 }
 
-/**
- * Kirim pesan WA via gateway (jika aktif & connected) atau fallback ke wa.me link
- *
- * Decision tree:
- * 1. Generate message dari template → null = return null
- * 2. Ambil phone dari service data → kosong = return null
- * 3. Jika wa_gateway_enabled() DAN wa_auto_send = '1':
- *    a. Cek gateway status
- *    b. Jika state='banned' → log status='failed' + failure_reason='account_banned', fallthrough ke wa.me
- *    c. Jika connected → kirim via gateway, log status='queued', return 'sent'
- *    d. Jika unreachable/not connected → log status='failed' + failure_reason='gateway_unreachable', fallthrough ke wa.me
- * 4. Fallback: log komunikasi dan return generateWALink()
- *
- * @param  array  $service  Data servis (harus ada: customer phone, service_number, dll)
- * @param  string $event    Trigger event name
- * @return string|null      'sent' jika via gateway, wa.me URL jika fallback, null jika template/phone tidak ada
- */
-function sendOrGenerateWALink(array $service, string $event): ?string {
-    require_once __DIR__ . '/wa-gateway-client.php';
-
-    // 1. Generate message dari template
-    $message = generateWAMessage($service, $event);
-    if ($message === null) return null;
-
-    // 2. Ambil phone dari service data
-    $phone = $service['customer_phone'] ?? ($service['phone'] ?? '');
-    if (empty($phone)) return null;
-
-    // 3. Coba kirim via gateway jika aktif dan auto_send enabled
-    if (wa_gateway_enabled() && get_setting('wa_auto_send', '1') === '1') {
-
-        // 3a. Cek gateway status
-        $status = wa_gateway_status();
-
-        // 3b. Account banned → do NOT attempt to send, log failed, fallthrough ke wa.me
-        if ($status && ($status['state'] ?? '') === 'banned') {
-            logCommunicationWithStatus(
-                (int)($service['customer_id'] ?? 0),
-                (int)($service['id'] ?? 0),
-                $event,
-                $message,
-                'failed',
-                'account_banned'
-            );
-            // Fall through to wa.me link fallback below
-        }
-        // 3c. Gateway connected → kirim via API
-        elseif ($status && ($status['state'] ?? '') === 'connected') {
-            $result = wa_gateway_send_text($phone, $message);
-            if ($result && isset($result['status'])) {
-                // Log dengan status queued
-                logCommunicationWithStatus(
-                    (int)($service['customer_id'] ?? 0),
-                    (int)($service['id'] ?? 0),
-                    $event,
-                    $message,
-                    'queued'
-                );
-                return 'sent';
-            }
-            // Send call failed (gateway returned unexpected response) → log failed, fallthrough
-            logCommunicationWithStatus(
-                (int)($service['customer_id'] ?? 0),
-                (int)($service['id'] ?? 0),
-                $event,
-                $message,
-                'failed',
-                'gateway_unreachable'
-            );
-        }
-        // 3d. Gateway unreachable atau not connected → log failed, fallthrough ke wa.me
-        else {
-            $failureReason = ($status === null) ? 'gateway_unreachable' : 'gateway_not_connected';
-            logCommunicationWithStatus(
-                (int)($service['customer_id'] ?? 0),
-                (int)($service['id'] ?? 0),
-                $event,
-                $message,
-                'failed',
-                $failureReason
-            );
-        }
-    } else {
-        // 4. Fallback: log komunikasi biasa
-        logCommunication(
-            (int)($service['customer_id'] ?? 0),
-            (int)($service['id'] ?? 0),
-            $event,
-            $message
-        );
-    }
-
-    // Return wa.me link sebagai fallback
-    return generateWALink($phone, $message);
+// Sampai keputusan pemilik, pemicu otomatis hanya menghasilkan tautan.
+function sendOrGenerateWALink(array $service,string $event): ?string {
+    return generateWALinkForService($service,$event);
 }
 
 /**
@@ -252,40 +161,61 @@ function logCommunicationWithStatus(int $customerId, int $serviceId, string $typ
  * @return array List [customer + last_service + wa_link]
  */
 function getMaintenanceDueCustomers(): array {
-    $days      = (int) get_setting('maintenance_reminder_days', '180');
-    $cutoff    = date('Y-m-d', strtotime("-{$days} days"));
-    $shopName  = get_setting('shop_name', 'ServisKu');
-
-    $rows = db_query(
-        "SELECT
-            c.id AS customer_id, c.name, c.phone,
-            s.id AS service_id, s.service_number, s.device_type, s.device_brand, s.device_model,
-            s.completed_at,
-            MAX(s.completed_at) AS last_completed
-         FROM customers c
-         JOIN services s ON s.customer_id = c.id
-         WHERE s.status = 'diambil'
-           AND date(s.completed_at) <= ?
-         GROUP BY c.id
-         HAVING last_completed <= ?
-         ORDER BY last_completed ASC",
-        [$cutoff, $cutoff]
-    );
-
+    if (!db_one("SELECT 1 FROM sqlite_master WHERE name='service_handoffs'")) return [];
+    $days=max(1,(int)get_setting('maintenance_reminder_days','180'));
+    $cutoff=date('Y-m-d H:i:s',strtotime("-$days days"));
+    $template=db_one("SELECT template FROM wa_templates WHERE trigger_event='reminder_maintenance' AND is_active=1");
+    if (!$template) return [];
+    $rows=db_query("SELECT c.id customer_id,c.name,c.phone,s.id service_id,s.service_number,
+            s.device_type,s.device_brand,s.device_model,s.picked_up_at last_completed,h.serial,
+            normalized_phone(c.phone) destination
+        FROM services s JOIN service_handoffs h ON h.service_id=s.id
+        JOIN customers c ON c.id=s.customer_id LEFT JOIN reminder_preferences p ON p.customer_id=c.id
+        WHERE s.deleted_at IS NULL AND s.status='diambil' AND h.reminder=1 AND COALESCE(p.enabled,1)=1
+          AND TRIM(COALESCE(h.serial,''))<>'' AND normalized_phone(c.phone)<>'' AND s.picked_up_at<=?
+          AND NOT EXISTS (SELECT 1 FROM services newer WHERE newer.customer_id=s.customer_id
+            AND UPPER(TRIM(newer.serial_number))=UPPER(TRIM(h.serial)) AND newer.deleted_at IS NULL
+            AND newer.status<>'batal' AND newer.id<>s.id AND
+            (newer.created_at>s.picked_up_at OR newer.picked_up_at>s.picked_up_at OR
+             (newer.picked_up_at=s.picked_up_at AND newer.id>s.id) OR
+             (newer.status<>'diambil' AND newer.id>s.id)))
+        ORDER BY s.picked_up_at,s.id",[$cutoff]);
+    $shop=get_setting('shop_name','ServisKu');
     foreach ($rows as &$row) {
-        $unit = trim(($row['device_brand'] ?? '') . ' ' . ($row['device_model'] ?? ''));
-        if (empty($unit)) $unit = $row['device_type'] ?? 'Perangkat';
-
-        $template = db_one("SELECT template FROM wa_templates WHERE trigger_event = 'reminder_maintenance' AND is_active = 1");
-        if ($template) {
-            $placeholders = ['{nama}' => $row['name'], '{unit}' => $unit, '{toko}' => $shopName];
-            $message = str_replace(array_keys($placeholders), array_values($placeholders), $template['template']);
-            $row['wa_link'] = generateWALink($row['phone'], $message);
-        } else {
-            $row['wa_link'] = null;
-        }
-        $row['days_ago'] = daysDiff($row['last_completed'] ?? $row['completed_at']);
+        $unit=trim($row['device_brand'].' '.$row['device_model'])?:$row['device_type'];
+        $row['message']=strtr($template['template'],['{nama}'=>$row['name'],'{unit}'=>$unit,'{toko}'=>$shop]);
+        $row['days_ago']=daysDiff($row['last_completed']);
+        $row['period']=substr($row['last_completed'],0,10);
     }
-
     return $rows;
+}
+
+function scheduleMaintenance(): int {
+    require_once __DIR__.'/messaging.php';
+    db()->beginTransaction();
+    try {
+        db_exec('UPDATE reminder_events SET period=period WHERE service_id=-1');
+        $due=getMaintenanceDueCustomers();
+        $created=0;
+        $active=[];
+        foreach ($due as $row) {
+            $service=(int)$row['service_id'];
+            $key='maintenance-'.$service.'-'.$row['period'];
+            $active[$service]=$row['destination'];
+            if (db_one('SELECT 1 FROM reminder_events WHERE service_id=? AND period=?',[$service,$row['period']])) continue;
+            $id=Messaging::stage($key,$row['destination'],$row['message'],'maintenance',null,$service);
+            db_insert('reminder_events',['service_id'=>$service,'period'=>$row['period'],'queue_id'=>$id]);
+            $created++;
+        }
+        foreach (db_query("SELECT id,service_id,phone FROM wa_message_queue WHERE trigger_event='maintenance' AND status='pending'") as $row) {
+            if (($active[$row['service_id']]??null)!==$row['phone']) {
+                db_exec("UPDATE wa_message_queue SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE id=?",[$row['id']]);
+            }
+        }
+        db()->commit();
+        return $created;
+    } catch (Throwable $e) {
+        db()->rollBack();
+        throw $e;
+    }
 }

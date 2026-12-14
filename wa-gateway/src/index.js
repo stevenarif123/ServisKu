@@ -11,10 +11,11 @@ const logger = require('./utils/logger');
 const authMiddleware = require('./middleware/auth');
 
 // --- Service imports ---
-const { start: startQueue } = require('./utils/queue');
+const { queue, start: startQueue } = require('./utils/queue');
 const messageSender = require('./services/message-sender');
 const messageListener = require('./services/message-listener');
 const whatsapp = require('./services/whatsapp');
+whatsapp.emitter.on('message_ack',(key,status)=>{if(key.fromMe) queue.acknowledge(key.id,status);});
 
 // --- Route imports ---
 const statusRouter = require('./routes/status');

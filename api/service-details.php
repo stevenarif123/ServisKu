@@ -15,7 +15,7 @@ $serviceId = (int) ($_GET['service_id'] ?? 0);
 
 if (!$serviceId) jsonError('service_id wajib diisi');
 
-$service = db_one("SELECT * FROM services WHERE id = ?", [$serviceId]);
+$service = db_one("SELECT * FROM services WHERE id = ? AND deleted_at IS NULL", [$serviceId]);
 if (!$service) jsonError('Servis tidak ditemukan', 404);
 
 // ── GET: list parts yang dipakai ─────────────────────────────────────────────
@@ -37,219 +37,90 @@ if ($method === 'GET') {
     jsonSuccess(['details' => $details, 'total_parts' => $totalParts]);
 }
 
-// ── POST: tambah part ─────────────────────────────────────────────────────────
-if ($method === 'POST') {
-    requireRole(['admin', 'kasir', 'teknisi']);
+requireRole(['admin', 'kasir', 'teknisi']);
+require_once BASE_PATH . '/includes/stock-availability.php';
+require_once BASE_PATH . '/includes/stock-units.php';
 
-    $data        = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-    $inventoryId = (int) ($data['inventory_id'] ?? 0);
-    $qty         = (int) ($data['quantity'] ?? 1);
-    $sellPrice   = (float) ($data['sell_price'] ?? 0);
-    $usedSN      = trim($data['used_sn'] ?? '');
-    $notes       = trim($data['notes'] ?? '');
+if (!in_array($method, ['POST','DELETE'], true)) jsonError('Method tidak diizinkan', 405);
+$action = $method === 'DELETE' ? 'release' : ($_GET['action'] ?? '');
+if (!in_array($action, ['', 'install', 'release'], true) || ($action === 'release' && $method !== 'DELETE')) {
+    jsonError('Aksi part tidak valid.');
+}
+$data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+$user = currentUser();
+$pdo = db();
+try {
+    StockUnits::requireSchema();
+    StockAvailability::guardEdits($pdo);
+    $pdo->beginTransaction();
+    // Ambil hak tulis sebelum membaca ulang stok, pemilik SN dan status nota.
+    $changed = db_exec("UPDATE services SET version=version+1 WHERE id=? AND deleted_at IS NULL
+        AND status NOT IN ('batal','diambil')
+        AND (payment_status='belum_bayar' OR (payment_status='dp' AND ?='install'))", [$serviceId, $action]);
+    if (!$changed) throw new DomainException('Servis sudah ditutup, dibatalkan atau menerima pembayaran.');
 
-    if (!$inventoryId) jsonError('Part wajib dipilih');
-    if ($qty <= 0)     jsonError('Jumlah harus lebih dari 0');
-
-    $item = db_one("SELECT * FROM inventory WHERE id = ? AND is_active = 1", [$inventoryId]);
-    if (!$item) jsonError('Part tidak ditemukan');
-
-    $isPaidService = (($service['payment_status'] ?? '') === 'lunas');
-
-    if ($isPaidService) {
-        if ((int)$item['stock'] < $qty) {
-            jsonError("Stok tidak cukup. Stok tersedia: {$item['stock']} {$item['unit']}");
-        }
-    } else {
-        // Untuk servis belum lunas: part dianggap reservasi,
-        // stok fisik tidak dikurangi sekarang, tapi dibatasi agar total reservasi tidak melebihi stok.
-        $reservedOther = (int)(db_one(
-            "SELECT COALESCE(SUM(sd.quantity), 0) AS qty
-             FROM service_details sd
-             JOIN services s ON s.id = sd.service_id
-             WHERE sd.inventory_id = ?
-               AND sd.service_id != ?
-               AND s.payment_status != 'lunas'
-               AND s.status != 'batal'
-               AND s.deleted_at IS NULL",
-            [$inventoryId, $serviceId]
-        )['qty'] ?? 0);
-
-        $reservedThis = (int)(db_one(
-            "SELECT COALESCE(SUM(quantity), 0) AS qty
-             FROM service_details
-             WHERE service_id = ? AND inventory_id = ?",
-            [$serviceId, $inventoryId]
-        )['qty'] ?? 0);
-
-        $maxForThisService = max(0, (int)$item['stock'] - $reservedOther);
-        $newReservedThis = $reservedThis + $qty;
-
-        if ($newReservedThis > $maxForThisService) {
-            $sisaAdd = max(0, $maxForThisService - $reservedThis);
-            jsonError("Stok tidak cukup untuk reservasi. Maksimal tambahan saat ini: {$sisaAdd} {$item['unit']}");
-        }
+    require_once BASE_PATH.'/includes/service-workflow.php';
+    $current=db_one('SELECT * FROM services WHERE id=?',[$serviceId]);
+    ServiceWorkflow::technician($current);
+    if (!in_array($current['status'],['dicek','menunggu_part','dikerjakan'],true)
+        || ($action==='install' && $current['status']!=='dikerjakan')) {
+        throw new DomainException('Periksa status tiket sebelum mengubah part. Pemasangan hanya saat Dikerjakan.');
+    }
+    if ($action === 'install' && db_one("SELECT 1 FROM sqlite_master WHERE name='payment_corrections'")
+        && db_one("SELECT 1 FROM payment_corrections WHERE status='pending' AND service_id=?", [$serviceId])) {
+        throw new DomainException('Selesaikan pengajuan koreksi sebelum memasang part.');
     }
 
-    // Pakai sell_price dari inventory jika tidak di-override (null/tidak dikirim = pakai default)
-    // sell_price = 0 diizinkan untuk part gratis/komplimen
-    if ($sellPrice < 0) $sellPrice = (float) $item['sell_price'];
-    if (!isset($data['sell_price']) && $sellPrice <= 0) $sellPrice = (float) $item['sell_price'];
-
-    // Untuk kompatibilitas schema lama/baru: simpan ke cost_price & buy_price
-    $buyPrice = (float)($item['buy_price'] ?? $item['cost_price'] ?? 0);
-
-    $user = currentUser();
-
-    $pdo = db();
-    $detailId = 0;
-    try {
-        $pdo->beginTransaction();
-
-        // Untuk servis yang sudah lunas, stok langsung dikurangi saat part ditambahkan.
-        if ($isPaidService) {
-            db_update('inventory', ['stock' => $item['stock'] - $qty], 'id = ?', [$inventoryId]);
-
-            db_insert('stock_transactions', [
-                'inventory_id'   => $inventoryId,
-                'type'           => 'keluar',
-                'quantity'       => $qty,
-                'stock_before'   => $item['stock'],
-                'stock_after'    => $item['stock'] - $qty,
-                'reference_type' => 'service',
-                'reference_id'   => $serviceId,
-                'unit_price'     => $sellPrice,
-                'notes'          => "Dipakai di servis #{$service['service_number']}",
-                'user_id'        => $user['id'],
-            ]);
-        }
-
-        // Handle serial number
-        if ($item['has_serial']) {
-            if ($usedSN === '') {
-                throw new RuntimeException('Serial Number wajib diisi untuk item berserial.');
-            }
-
-            $snUpdated = db_update(
-                'serial_numbers',
-                ['status' => 'terjual', 'sold_service_id' => $serviceId, 'sold_at' => date('Y-m-d H:i:s')],
-                'inventory_id = ? AND serial_number = ? AND status = ?',
-                [$inventoryId, $usedSN, 'tersedia']
-            );
-
-            if ($snUpdated <= 0) {
-                throw new RuntimeException('Serial Number tidak tersedia / sudah terpakai.');
-            }
-        }
-
-        // Insert service_detail
+    if ($action === '') {
+        $inventoryId = (int)($data['inventory_id'] ?? 0);
+        $qty = filter_var($data['quantity'] ?? 1, FILTER_VALIDATE_INT);
+        if (!$qty || $qty < 1) throw new DomainException('Jumlah harus berupa bilangan bulat positif.');
+        $item = db_one('SELECT * FROM inventory WHERE id=? AND is_active=1', [$inventoryId]);
+        if (!$item) throw new DomainException('Part tidak ditemukan.');
+        $free = db_one('SELECT available FROM servisku_free_stock WHERE id=?', [$inventoryId]);
+        if ($qty > $free['available']) throw new DomainException('Stok bebas tidak cukup untuk reservasi ini.');
+        $unit = StockUnits::line($item, $qty, $data['used_sn'] ?? null);
+        $price = (float)($data['sell_price'] ?? $item['sell_price']);
+        $cost = (float)($item['buy_price'] ?: $item['cost_price']);
         $detailId = db_insert('service_details', [
-            'service_id'   => $serviceId,
-            'inventory_id' => $inventoryId,
-            'quantity'     => $qty,
-            'cost_price'   => $buyPrice,
-            'buy_price'    => $buyPrice,
-            'sell_price'   => $sellPrice,
-            'used_sn'      => $usedSN ?: null,
-            'notes'        => $notes ?: null,
-            'installed_by' => $user['id'],
+            'service_id'=>$serviceId, 'inventory_id'=>$inventoryId, 'quantity'=>$qty,
+            'cost_price'=>$cost, 'buy_price'=>$cost, 'sell_price'=>$price < 0 ? $item['sell_price'] : $price,
+            'used_sn'=>$unit['serial_number'] ?? null, 'notes'=>trim($data['notes'] ?? '') ?: null,
+            'stock_state'=>'dipesan', 'installed_by'=>null, 'installed_at'=>null,
         ]);
-
-        // Recalculate total tagihan servis
-        recalcServiceBill($serviceId);
-
-        // Log servis
-        db_insert('service_logs', [
-            'service_id' => $serviceId,
-            'type'       => 'part_added',
-            'message'    => "Part ditambahkan: {$item['name']} x{$qty}",
-            'user_id'    => $user['id'],
-        ]);
-
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
+        StockUnits::reservePart($item, $unit, $qty, $serviceId, $detailId);
+        $type = 'part_added';
+        $message = "Part dipesan: {$item['name']} ×{$qty}";
+        $result = ['detail_id'=>$detailId, 'new_stock'=>(int)$item['stock'], 'stock_updated'=>false];
+    } else {
+        $detailId = (int)($_GET['detail_id'] ?? 0);
+        $part = db_one('SELECT d.*, i.name FROM service_details d JOIN inventory i ON i.id=d.inventory_id
+            WHERE d.id=? AND d.service_id=?', [$detailId, $serviceId]);
+        if (!$part) throw new DomainException('Part tidak ditemukan pada servis ini.');
+        if ($part['is_promo_item']) throw new DomainException('Bonus mengikuti aturan promo pada nota.');
+        StockUnits::service($serviceId, $action, $detailId);
+        if ($action === 'install') {
+            db_update('service_details', ['stock_state'=>'terpasang','installed_by'=>$user['id'],
+                'installed_at'=>date('Y-m-d H:i:s')], 'id=? AND service_id=?', [$detailId, $serviceId]);
+            $type = 'part_installed';
+            $message = 'Part dipasang: ' . $part['name'];
+        } else {
+            db_delete('service_details', 'id=? AND service_id=?', [$detailId, $serviceId]);
+            $type = 'part_removed';
+            $message = ($part['stock_state'] === 'terpasang' ? 'Part masuk karantina: ' : 'Reservasi dilepas: ') . $part['name'];
         }
-        jsonError(APP_DEBUG ? ('Gagal menambahkan part: ' . $e->getMessage()) : 'Gagal menambahkan part');
+        $result = null;
     }
-
-    logAudit('add_part', 'service_details', $detailId, null, [
-        'service_id' => $serviceId, 'part' => $item['name'], 'qty' => $qty
-    ]);
-
-    $newStock = $isPaidService ? ((int)$item['stock'] - $qty) : (int)$item['stock'];
-    jsonSuccess([
-        'detail_id' => $detailId,
-        'new_stock' => $newStock,
-        'stock_updated' => $isPaidService,
-    ], "{$item['name']} berhasil ditambahkan ke servis");
+    if ($action!=='release') ServiceWorkflow::verify($serviceId,(int)$current['service_fee']);
+    if ($action !== 'install') recalcServiceBill($serviceId);
+    db_insert('service_logs', ['service_id'=>$serviceId, 'type'=>$type, 'message'=>$message, 'user_id'=>$user['id']]);
+    $pdo->commit();
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    jsonError($e instanceof DomainException || APP_DEBUG ? $e->getMessage() : 'Gagal menyimpan rincian part.');
 }
-
-// ── DELETE: hapus part dari servis ───────────────────────────────────────────
-if ($method === 'DELETE') {
-    requireRole(['admin', 'kasir', 'teknisi']);
-
-    $detailId = (int) ($_GET['detail_id'] ?? 0);
-    if (!$detailId) jsonError('detail_id wajib diisi');
-
-    $detail = db_one("SELECT sd.*, i.name AS part_name FROM service_details sd JOIN inventory i ON i.id = sd.inventory_id WHERE sd.id = ? AND sd.service_id = ?", [$detailId, $serviceId]);
-    if (!$detail) jsonError('Part tidak ditemukan di servis ini', 404);
-
-    $user = currentUser();
-    $pdo = db();
-    $isPaidService = (($service['payment_status'] ?? '') === 'lunas');
-    try {
-        $pdo->beginTransaction();
-
-        // Kembalikan stok hanya jika servis sudah lunas (stok memang sudah pernah dipotong).
-        if ($isPaidService) {
-            db_exec("UPDATE inventory SET stock = stock + ? WHERE id = ?", [$detail['quantity'], $detail['inventory_id']]);
-
-            $currentStock = db_one("SELECT stock FROM inventory WHERE id = ?", [$detail['inventory_id']])['stock'];
-            db_insert('stock_transactions', [
-                'inventory_id'   => $detail['inventory_id'],
-                'type'           => 'retur',
-                'quantity'       => $detail['quantity'],
-                'stock_before'   => $currentStock - $detail['quantity'],
-                'stock_after'    => $currentStock,
-                'reference_type' => 'service',
-                'reference_id'   => $serviceId,
-                'notes'          => "Retur dari servis #{$service['service_number']}",
-                'user_id'        => $user['id'],
-            ]);
-        }
-
-        // Kembalikan status SN jika ada
-        if ($detail['used_sn']) {
-            db_exec("UPDATE serial_numbers SET status='tersedia', sold_service_id=NULL, sold_at=NULL WHERE inventory_id=? AND serial_number=?",
-                [$detail['inventory_id'], $detail['used_sn']]);
-        }
-
-        db_delete('service_details', 'id = ?', [$detailId]);
-
-        // Recalculate total
-        recalcServiceBill($serviceId);
-
-        db_insert('service_logs', [
-            'service_id' => $serviceId,
-            'type'       => 'part_removed',
-            'message'    => "Part dihapus: {$detail['part_name']} x{$detail['quantity']}",
-            'user_id'    => $user['id'],
-        ]);
-
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        jsonError(APP_DEBUG ? ('Gagal menghapus part: ' . $e->getMessage()) : 'Gagal menghapus part');
-    }
-
-    jsonSuccess(null, "{$detail['part_name']} berhasil dihapus dari servis");
-}
-
-jsonError('Method tidak diizinkan', 405);
+logAudit($type, 'service_details', $detailId, null, ['service_id'=>$serviceId]);
+jsonSuccess($result, $message);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function recalcServiceBill(int $serviceId): void {

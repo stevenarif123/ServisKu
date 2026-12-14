@@ -24,9 +24,13 @@ function outputCSV(string $filename, array $headers, array $rows): never {
     $output = fopen('php://output', 'w');
     // BOM untuk Excel agar baca UTF-8 dengan benar
     fwrite($output, "\xEF\xBB\xBF");
-    fputcsv($output, $headers);
+    fputcsv($output, $headers, ',', '"', '');
     foreach ($rows as $row) {
-        fputcsv($output, $row);
+        $row = array_map(static function ($value) {
+            if (is_string($value) && preg_match('/^\\s*[=+@-]/', $value)) return "'".$value;
+            return $value;
+        }, $row);
+        fputcsv($output, $row, ',', '"', '');
     }
     fclose($output);
     exit;
@@ -38,7 +42,7 @@ if ($type === 'services') {
     $dateFrom = $_GET['from'] ?? date('Y-m-01');
     $dateTo   = $_GET['to']   ?? date('Y-m-d');
 
-    $where  = ["date(s.created_at) BETWEEN ? AND ?"];
+    $where  = ["s.deleted_at IS NULL AND date(s.created_at) BETWEEN ? AND ?"];
     $params = [$dateFrom, $dateTo];
 
     if ($status) {
@@ -126,89 +130,34 @@ if ($type === 'inventory') {
 
 // ── Export Keuangan ───────────────────────────────────────────────────────────
 if ($type === 'finance') {
-    $period = $_GET['period'] ?? date('Y-m');
-
-    // Pendapatan dari servis
-    $income = db_query(
-        "SELECT s.service_number, s.paid_at, s.paid_amount, s.payment_method,
-                c.name AS customer_name, s.service_fee, s.total_parts_cost, s.discount
-         FROM services s
-         JOIN customers c ON c.id = s.customer_id
-         WHERE s.payment_status = 'lunas' AND strftime('%Y-%m', s.paid_at) = ?
-         ORDER BY s.paid_at DESC",
-        [$period]
-    );
-
-    // Pendapatan dari retail
-    $retailIncome = db_query(
-        "SELECT st.sale_number, st.paid_at, st.paid_total, st.payment_method,
-                COALESCE(c.name, 'Pelanggan Umum') AS customer_name
-         FROM sales_transactions st
-         LEFT JOIN customers c ON c.id = st.customer_id
-         WHERE st.payment_status = 'lunas' AND strftime('%Y-%m', st.paid_at) = ?
-         ORDER BY st.paid_at DESC",
-        [$period]
-    );
-
-    // Pengeluaran
-    $expenses = db_query(
-        "SELECT fl.created_at, fl.description, fl.amount, u.full_name AS user_name
-         FROM finance_logs fl JOIN users u ON u.id = fl.user_id
-         WHERE fl.type = 'pengeluaran' AND strftime('%Y-%m', fl.created_at) = ?
-         ORDER BY fl.created_at DESC",
-        [$period]
-    );
-
+    require_once BASE_PATH . '/includes/reports.php';
+    try {
+        $report = new ShopReport($_GET['period'] ?? date('Y-m'));
+    } catch (DomainException | TypeError $e) {
+        jsonError('Periode laporan tidak valid.',422);
+    }
     $csvRows = [];
-    // Header section: Pendapatan Servis
-    foreach ($income as $r) {
+    foreach ($report->rows as $r) {
         $csvRows[] = [
-            $r['paid_at'],
-            'Pendapatan Servis',
-            "Servis {$r['service_number']} - {$r['customer_name']}",
-            $r['paid_amount'],
-            '',
-            $r['payment_method'] ?? '-',
+            $r['paid_at'], $r['legacy'] ? 'Lokal lama' : SHOP_TIMEZONE, $r['channel'], $r['kind'], $r['number'],
+            $r['event_id'], $r['finance_log_id'], $r['stock_ids'], $r['payment_method'], $r['user_name'],
+            $r['description'] ?: $r['customer_name'], $r['tendered'], $r['change_amount'], $r['received'],
+            $r['refunded'], $r['net'], $r['revenue'], $r['hpp'], $r['gross_profit'], $r['expense'],
+            $r['operating_profit'], $r['inventory_receipt'], $r['supplier_payment'],
         ];
     }
-    // Pendapatan Retail
-    foreach ($retailIncome as $r) {
-        $csvRows[] = [
-            $r['paid_at'],
-            'Pendapatan Retail',
-            "Retail {$r['sale_number']} - {$r['customer_name']}",
-            $r['paid_total'],
-            '',
-            $r['payment_method'] ?? '-',
-        ];
-    }
-    // Pengeluaran
-    foreach ($expenses as $r) {
-        $csvRows[] = [
-            $r['created_at'],
-            'Pengeluaran',
-            $r['description'],
-            '',
-            $r['amount'],
-            $r['user_name'],
-        ];
-    }
-
-    // Sort by date
-    usort($csvRows, fn($a, $b) => strcmp($b[0], $a[0]));
-
-    outputCSV(
-        "keuangan_{$period}.csv",
-        ['Tanggal', 'Tipe', 'Keterangan', 'Pemasukan', 'Pengeluaran', 'Metode/User'],
-        $csvRows
-    );
+    outputCSV("keuangan_{$report->period}.csv", [
+        'Tanggal','Zona','Kanal','Jenis','Nota','ID sumber','ID keuangan','ID mutasi stok','Metode','Petugas',
+        'Keterangan','Diserahkan','Kembalian','Diterima','Dana kembali','Penerimaan bersih','Penjualan','HPP',
+        'Laba kotor','Beban','Hasil usaha','Persediaan masuk','Pembayaran pemasok',
+    ], $csvRows);
 }
 
 // ── Export Pelanggan ──────────────────────────────────────────────────────────
 if ($type === 'customers') {
     $rows = db_query(
         "SELECT name, phone, email, address, total_services, created_at
-         FROM customers ORDER BY name ASC"
+         FROM customer_directory ORDER BY name ASC"
     );
 
     $csvRows = array_map(fn($r) => [

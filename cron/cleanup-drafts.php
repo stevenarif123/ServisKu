@@ -7,6 +7,8 @@ define('BASE_PATH', dirname(__DIR__));
 require_once BASE_PATH . '/includes/config.php';
 require_once BASE_PATH . '/includes/db.php';
 
+require_once BASE_PATH.'/includes/health.php';
+ShopHealth::start('cleanup');
 $cutoff = 24; // jam
 
 // Hapus draft kosong (tanpa item) yang lebih dari X jam
@@ -31,5 +33,6 @@ foreach ($abandonedDrafts as $draft) {
     $deletedAbandoned++;
 }
 
+ShopHealth::job('cleanup','ok');
 $timestamp = date('Y-m-d H:i:s');
 echo "[{$timestamp}] Cleanup selesai: {$deletedEmpty} draft kosong dihapus, {$deletedAbandoned} draft abandoned dihapus.\n";

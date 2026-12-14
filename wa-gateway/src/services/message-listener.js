@@ -82,6 +82,7 @@ async function onMessage(msg) {
   if (!messageContent) return;
 
   const from = msg.key.remoteJid;
+  if (msg.key.fromMe || !msg.key.id || !/^\d+@s\.whatsapp\.net$/.test(from)) return;
   const body = messageContent.conversation
     || messageContent.extendedTextMessage?.text
     || messageContent.imageMessage?.caption
@@ -117,14 +118,14 @@ async function onMessage(msg) {
     chatId: from,
     body,
     type: hasMedia ? 'media' : 'chat',
-    timestamp: msg.messageTimestamp,
+    timestamp: Number(msg.messageTimestamp),
     fromMe: false,
     hasMedia,
     mediaData,
     contact: msg.pushName || null,
   };
 
-  await dispatchWithRetry(payload);
+  return dispatchWithRetry(payload);
 }
 
 function start() {
@@ -144,4 +145,4 @@ function stop() {
   logger.info('Message listener stopped');
 }
 
-module.exports = { start, stop, dispatchWithRetry, postToWebhook };
+module.exports = { start, stop, onMessage, dispatchWithRetry, postToWebhook };

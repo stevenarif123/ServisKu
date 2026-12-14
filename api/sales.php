@@ -7,6 +7,11 @@ require_once BASE_PATH . '/includes/config.php';
 require_once BASE_PATH . '/includes/db.php';
 require_once BASE_PATH . '/includes/auth.php';
 require_once BASE_PATH . '/includes/helpers.php';
+require_once BASE_PATH . '/includes/promo-pricing.php';
+require_once BASE_PATH . '/includes/payment-journal.php';
+require_once BASE_PATH . '/includes/checkout.php';
+require_once BASE_PATH . '/includes/reports.php';
+require_once BASE_PATH . '/includes/stock-units.php';
 
 requireAuth();
 requireRole(['admin', 'kasir']);
@@ -59,59 +64,45 @@ function calculateSaleTotals(int $saleId, ?float $trxDiscount = null, ?float $tr
 }
 
 function refreshSaleSummary(int $saleId, ?float $trxDiscount = null, ?float $trxTax = null): array {
-    // 1. Bersihkan promo item sebelumnya agar tidak duplicate
-    db_delete('sales_items', 'sale_id = ? AND is_promo_item = 1', [$saleId]);
-    
-    // 2. Clear current promo_id
-    db_update('sales_transactions', ['promo_id' => null], 'id = ?', [$saleId]);
-
-    // 3. Hitung sementara untuk cek syarat promo
-    $tempTotals = calculateSaleTotals($saleId, $trxDiscount, $trxTax);
-    $currentNet = $tempTotals['net_items'];
-
-    // 4. Cari promo terbaik (aktif, valid, min_spend <= currentNet)
-    $date = date('Y-m-d');
-    $promo = db_one("SELECT * FROM promotions 
-                     WHERE is_active = 1 
-                     AND (start_date IS NULL OR start_date <= ?)
-                     AND (end_date IS NULL OR end_date >= ?)
-                     AND min_spend <= ?
-                     ORDER BY min_spend DESC LIMIT 1", [$date, $date, $currentNet]);
-
-    if ($promo) {
-        db_update('sales_transactions', ['promo_id' => $promo['id']], 'id = ?', [$saleId]);
-
-        if ($promo['type'] === 'free_item' && $promo['reward_item_id']) {
-            $item = db_one("SELECT * FROM inventory WHERE id = ?", [$promo['reward_item_id']]);
-            if ($item) {
-                // Insert free item dengan diskon 100%
-                $sellPrice = (float)($item['sell_price']);
-                db_insert('sales_items', [
-                    'sale_id' => $saleId,
-                    'inventory_id' => $item['id'],
-                    'item_type' => 'inventory',
-                    'item_name' => '--PROMO-- ' . $item['name'],
-                    'unit' => 'pcs',
-                    'quantity' => 1,
-                    'buy_price' => (float)($item['cost_price'] ?? 0),
-                    'sell_price' => $sellPrice,
-                    'discount' => $sellPrice, 
-                    'line_total' => 0,
-                    'is_promo_item' => 1
-                ]);
-            }
-        } elseif ($promo['type'] === 'discount_nominal') {
-            $trxDiscount = (float)$promo['reward_value'];
-        } elseif ($promo['type'] === 'discount_percent') {
-            $trxDiscount = $currentNet * ((float)$promo['reward_value'] / 100);
+    $sale = db_one('SELECT promo_id, discount, tax, grand_total, payment_status FROM sales_transactions WHERE id = ?', [$saleId]);
+    if (!$sale) throw new RuntimeException('Nota retail tidak ditemukan.');
+    if ($sale['payment_status'] !== 'belum_bayar') {
+        $locked = calculateSaleTotals($saleId, (float)$sale['discount'], (float)$sale['tax']);
+        if ((float)$locked['grand_total'] !== (float)$sale['grand_total']) {
+            throw new RuntimeException('Rincian setelah pembayaran berubah. Periksa nota sebelum melanjutkan.');
         }
-    } else {
-        // Jika tidak ada promo, pastikan diskon promo dinolkan
-        // (opsional: kita abaikan jika cashier menginput manual $trxDiscount)
+        return $locked;
     }
-
-    // 5. Hitung final setelah promo dimasukkan/diubah
+    $line = db_one('SELECT COALESCE(SUM(line_total),0) AS net FROM sales_items WHERE sale_id = ? AND COALESCE(is_promo_item,0) = 0', [$saleId]);
+    // Promo barang tetap mengizinkan potongan manual saat isi nota berubah.
+    $hadGift = $sale['promo_id'] && db_one(
+        'SELECT 1 FROM sales_items WHERE sale_id = ? AND is_promo_item = 1 LIMIT 1', [$saleId]
+    );
+    $autoDiscount = $sale['promo_id'] && !$hadGift && ($trxDiscount === null || $trxDiscount === (float)$sale['discount']);
+    $manual = $autoDiscount ? 0 : ($trxDiscount ?? (float)$sale['discount']);
+    $quote = PromoPricing::quote(db(), (float)$line['net'], $manual, $trxTax ?? (float)$sale['tax'], 0, $saleId);
+    $trxDiscount = $quote['discount'];
+    $trxTax = $quote['tax'];
+    db_delete('sales_items', 'sale_id = ? AND is_promo_item = 1', [$saleId]);
+    db_update('sales_transactions', ['promo_id' => $quote['promo']['id'] ?? null], 'id = ?', [$saleId]);
+    if ($quote['gift'] !== null) {
+        $gift = $quote['gift'];
+        db_insert('sales_items', [
+            'sale_id' => $saleId,
+            'inventory_id' => $gift['id'],
+            'item_type' => 'inventory',
+            'item_name' => '--PROMO-- ' . $gift['name'],
+            'unit' => 'pcs',
+            'quantity' => 1,
+            'buy_price' => $gift['buy_price'],
+            'sell_price' => $gift['sell_price'],
+            'discount' => $gift['sell_price'],
+            'line_total' => 0,
+            'is_promo_item' => 1,
+        ]);
+    }
     $totals = calculateSaleTotals($saleId, $trxDiscount, $trxTax);
+    $totals['grand_total'] = $quote['total'];
 
     db_update('sales_transactions', [
         'subtotal'   => $totals['gross'],
@@ -123,56 +114,31 @@ function refreshSaleSummary(int $saleId, ?float $trxDiscount = null, ?float $trx
     return $totals;
 }
 
-function assertSaleEditable(array $sale): void {
-    if (($sale['status'] ?? '') === 'voided') {
-        jsonError('Transaksi sudah dibatalkan');
+function saleSnapshot(array $sale, array $items): string {
+    $lines = [];
+    foreach ($items as $item) {
+        $lines[$item['id']] = [$item['inventory_id'],$item['quantity'],$item['serial_number'],
+            $item['sell_price'],$item['discount'],$item['line_total'],$item['is_promo_item']];
     }
-    if (($sale['payment_status'] ?? '') === 'lunas') {
-        jsonError('Transaksi sudah lunas dan tidak dapat diubah');
-    }
+    ksort($lines);
+    return hash('sha256', json_encode([$sale['id'],$sale['customer_id'],$sale['promo_id'],
+        $sale['discount'],$sale['tax'],$sale['paid_total'],$lines], JSON_THROW_ON_ERROR));
 }
 
-function mergeDuplicateSaleItems(int $saleId): void {
-    $groups = db_query(
-        "SELECT inventory_id, sell_price, buy_price,
-                GROUP_CONCAT(id) AS ids,
-                SUM(quantity) AS total_quantity,
-                SUM(discount) AS total_discount,
-                COUNT(*) AS line_count
-         FROM sales_items
-         WHERE sale_id = ?
-           AND item_type = 'inventory'
-           AND inventory_id IS NOT NULL
-           AND COALESCE(serial_number, '') = ''
-         GROUP BY inventory_id, sell_price, buy_price
-         HAVING COUNT(*) > 1",
-        [$saleId]
-    );
-
-    foreach ($groups as $group) {
-        $ids = array_values(array_filter(array_map('intval', explode(',', (string)$group['ids']))));
-        if (count($ids) < 2) continue;
-
-        sort($ids);
-        $keepId = array_shift($ids);
-        $qty = (int)$group['total_quantity'];
-        $sellPrice = (float)$group['sell_price'];
-        $discount = min($sellPrice * $qty, (float)$group['total_discount']);
-        $lineTotal = max(0, ($sellPrice * $qty) - $discount);
-
-        db_update('sales_items', [
-            'quantity'   => $qty,
-            'discount'   => $discount,
-            'line_total' => $lineTotal,
-        ], 'id = ? AND sale_id = ?', [$keepId, $saleId]);
-
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        db_delete('sales_items', "id IN ({$placeholders}) AND sale_id = ?", [...$ids, $saleId]);
+// Kunci penulis SQLite sebelum membaca rincian, status DP dan stok terakhir.
+function lockSale(int $saleId, bool $payment = false): array {
+    if (!$payment) {
+        db()->beginTransaction();
+        db_exec('UPDATE sales_transactions SET status=status WHERE id=?', [$saleId]);
+    } elseif (!db()->inTransaction()) {
+        throw new LogicException('Pembayaran harus dalam transaksi.');
     }
-
-    if ($groups) {
-        refreshSaleSummary($saleId);
+    $sale = getSaleById($saleId);
+    if (!$sale || $sale['status'] === 'voided' || $sale['payment_status'] === 'lunas'
+        || (!$payment && $sale['payment_status'] !== 'belum_bayar')) {
+        throw new DomainException('Nota tidak ditemukan, sudah ditutup atau terkunci oleh pembayaran.');
     }
+    return $sale;
 }
 
 if ($method === 'GET') {
@@ -204,7 +170,6 @@ if ($method === 'GET') {
         $id   = (int) ($_GET['id'] ?? 0);
         $sale = getSaleById($id);
         if (!$sale) jsonError('Transaksi tidak ditemukan', 404);
-        mergeDuplicateSaleItems($id);
 
         $items = db_query(
             "SELECT si.*, i.name AS inventory_name, i.stock AS current_stock
@@ -225,10 +190,12 @@ if ($method === 'GET') {
         );
 
         $totals = calculateSaleTotals($id, (float)$sale['discount'], (float)$sale['tax']);
-        $remaining = max(0, $totals['grand_total'] - (float)$sale['paid_total']);
+        $remaining = $sale['status'] === 'voided' ? 0 : max(0, $totals['grand_total'] - (float)$sale['paid_total']);
 
         jsonSuccess([
             'sale'      => $sale,
+            'snapshot'  => saleSnapshot($sale, $items),
+            'refunded'  => Checkout::refunded('sale', $id),
             'items'     => $items,
             'payments'  => $payments,
             'totals'    => $totals,
@@ -247,22 +214,20 @@ if ($method === 'GET') {
              FROM sales_transactions st
              LEFT JOIN customers c ON c.id = st.customer_id
              LEFT JOIN users u ON u.id = st.cashier_id
-             WHERE date(st.created_at) = ?
+             WHERE date(st.created_at) = ? OR (st.payment_status='dp' AND CAST(? AS INTEGER)=1)
              ORDER BY st.created_at DESC",
-            [$date]
+            [$date, (int)($_GET['include_dp'] ?? 0)]
         );
 
-        $todayIncome = db_one(
-            "SELECT COALESCE(SUM(amount), 0) AS total
-             FROM sales_payments
-             WHERE date(paid_at) = ?",
-            [$date]
-        );
-
+        try {
+            $day = new ShopReport(substr($date,0,7),1,$date,$date,false);
+        } catch (DomainException | TypeError $e) {
+            jsonError('Tanggal tidak valid.',422);
+        }
         jsonSuccess([
             'transactions' => $rows,
             'date'         => $date,
-            'income_today' => (float)($todayIncome['total'] ?? 0),
+            'income_today' => $day->summary['received_retail'],
         ]);
     }
 
@@ -284,6 +249,7 @@ if ($method === 'POST') {
         $saleNumber = generateSaleNumber('POS');
         $saleId = db_insert('sales_transactions', [
             'sale_number'    => $saleNumber,
+            'created_at'     => date('Y-m-d H:i:s'),
             'sale_type'      => 'retail',
             'customer_id'    => $customerId > 0 ? $customerId : null,
             'status'         => 'draft',
@@ -314,18 +280,16 @@ if ($method === 'POST') {
         $customerId = (int)($data['customer_id'] ?? 0);
 
         if (!$saleId) jsonError('sale_id wajib diisi');
-        $sale = getSaleById($saleId);
-        if (!$sale) jsonError('Transaksi tidak ditemukan', 404);
-        assertSaleEditable($sale);
 
         if ($customerId > 0) {
             $exists = db_one("SELECT id FROM customers WHERE id = ?", [$customerId]);
             if (!$exists) jsonError('Pelanggan tidak ditemukan', 404);
         }
 
-        db_update('sales_transactions', [
-            'customer_id' => $customerId > 0 ? $customerId : null,
-        ], 'id = ?', [$saleId]);
+        if (!db_update('sales_transactions', ['customer_id'=>$customerId > 0 ? $customerId : null],
+            "id=? AND payment_status='belum_bayar' AND status<>'voided'", [$saleId])) {
+            jsonError('Nota tidak ditemukan atau sudah terkunci.', 409);
+        }
 
         jsonSuccess(['sale_id' => $saleId], 'Pelanggan transaksi diperbarui');
     }
@@ -333,7 +297,7 @@ if ($method === 'POST') {
     if ($action === 'add_item') {
         $saleId      = (int)($data['sale_id'] ?? 0);
         $inventoryId = (int)($data['inventory_id'] ?? 0);
-        $qty         = (int)($data['quantity'] ?? 1);
+        $qty         = filter_var($data['quantity'] ?? 1, FILTER_VALIDATE_INT);
         $sellPriceIn = (float)($data['sell_price'] ?? 0);
         $lineDisc    = max(0, (float)($data['discount'] ?? 0));
         $notes       = trim($data['notes'] ?? '');
@@ -342,32 +306,33 @@ if ($method === 'POST') {
         if (!$inventoryId) jsonError('inventory_id wajib diisi');
         if ($qty <= 0) jsonError('Quantity harus lebih dari 0');
 
-        $sale = getSaleById($saleId);
-        if (!$sale) jsonError('Transaksi tidak ditemukan', 404);
-        assertSaleEditable($sale);
-
-        $item = db_one("SELECT * FROM inventory WHERE id = ? AND is_active = 1", [$inventoryId]);
-        if (!$item) jsonError('Item inventory tidak ditemukan', 404);
-
-        $sellPrice = $sellPriceIn > 0 ? $sellPriceIn : (float)$item['sell_price'];
-        $buyPrice  = (float)($item['buy_price'] ?? $item['cost_price'] ?? 0);
-        $existingLine = db_one(
-            "SELECT * FROM sales_items WHERE sale_id = ? AND inventory_id = ? AND item_type = 'inventory' AND COALESCE(serial_number, '') = '' LIMIT 1",
-            [$saleId, $inventoryId]
-        );
-        $newQty = $qty + (int)($existingLine['quantity'] ?? 0);
-
-        if ((int)$item['stock'] < $newQty) {
-            jsonError('Stok tidak cukup. Stok tersedia: ' . (int)$item['stock']);
-        }
-
-        $grossLine = $sellPrice * $newQty;
-        $existingDiscount = (float)($existingLine['discount'] ?? 0);
-        $lineDisc = min($grossLine, $existingDiscount + $lineDisc);
-        $lineTotal = max(0, $grossLine - $lineDisc);
-
-        db()->beginTransaction();
         try {
+            lockSale($saleId);
+            $item = db_one("SELECT * FROM inventory WHERE id = ? AND is_active = 1", [$inventoryId]);
+            if (!$item) throw new DomainException('Item inventory tidak ditemukan.');
+            StockUnits::requireSchema();
+            $unit = StockUnits::line($item, $qty, $data['serial_number'] ?? null);
+            if ($unit && db_one('SELECT 1 FROM sales_items WHERE sale_id=? AND inventory_id=?
+                AND LOWER(TRIM(serial_number))=LOWER(TRIM(?))', [$saleId,$inventoryId,$unit['serial_number']])) {
+                throw new DomainException('Nomor seri sudah ada dalam keranjang.');
+            }
+
+            $sellPrice = $sellPriceIn > 0 ? $sellPriceIn : (float)$item['sell_price'];
+            $buyPrice  = (float)($item['buy_price'] ?: $item['cost_price']);
+            $existingLine = $unit ? null : db_one(
+                "SELECT * FROM sales_items WHERE sale_id = ? AND inventory_id = ? AND item_type = 'inventory' AND COALESCE(serial_number, '') = '' AND COALESCE(is_promo_item,0) = 0 LIMIT 1",
+                [$saleId, $inventoryId]
+            );
+            $newQty = $qty + (int)($existingLine['quantity'] ?? 0);
+
+            if ((int)$item['stock'] < $newQty) {
+                throw new DomainException('Stok tidak cukup. Stok tersedia: ' . (int)$item['stock']);
+            }
+
+            $grossLine = $sellPrice * $newQty;
+            $existingDiscount = (float)($existingLine['discount'] ?? 0);
+            $lineDisc = min($grossLine, $existingDiscount + $lineDisc);
+            $lineTotal = max(0, $grossLine - $lineDisc);
             if ($existingLine) {
                 db_update('sales_items', [
                     'quantity'   => $newQty,
@@ -391,7 +356,7 @@ if ($method === 'POST') {
                     'sell_price'        => $sellPrice,
                     'discount'          => $lineDisc,
                     'line_total'        => $lineTotal,
-                    'serial_number'     => null,
+                    'serial_number'     => $unit['serial_number'] ?? null,
                     'is_service_fee'    => 0,
                     'notes'             => $notes ?: null,
                 ]);
@@ -405,132 +370,105 @@ if ($method === 'POST') {
             db()->commit();
         } catch (Throwable $e) {
             db()->rollBack();
-            jsonError('Gagal menambah item: ' . $e->getMessage(), 500);
+            jsonError($e instanceof DomainException || APP_DEBUG ? $e->getMessage() : 'Gagal menambah item.');
         }
 
         jsonSuccess(['sale_id' => $saleId], 'Item berhasil ditambahkan');
     }
 
-    if ($action === 'update_item_qty') {
+    if (in_array($action, ['update_item_qty', 'remove_item'], true)) {
         $saleId = (int)($data['sale_id'] ?? 0);
         $itemId = (int)($data['item_id'] ?? 0);
-        $qty    = (int)($data['quantity'] ?? 0);
-
-        if (!$saleId || !$itemId) jsonError('sale_id dan item_id wajib diisi');
-        if ($qty < 0) jsonError('Quantity tidak valid');
-
-        $sale = getSaleById($saleId);
-        if (!$sale) jsonError('Transaksi tidak ditemukan', 404);
-        assertSaleEditable($sale);
-
-        $line = db_one("SELECT * FROM sales_items WHERE id = ? AND sale_id = ?", [$itemId, $saleId]);
-        if (!$line) jsonError('Item transaksi tidak ditemukan', 404);
-
-        if ($qty === 0) {
-            db_delete('sales_items', 'id = ? AND sale_id = ?', [$itemId, $saleId]);
-            $totals = refreshSaleSummary($saleId);
-            db_update('sales_transactions', [
-                'status' => $totals['grand_total'] > 0 ? 'open' : 'draft',
-            ], 'id = ?', [$saleId]);
-            jsonSuccess(['sale_id' => $saleId], 'Item dihapus dari keranjang');
-        }
-
-        if (!empty($line['inventory_id'])) {
-            $stock = db_one("SELECT stock FROM inventory WHERE id = ?", [(int)$line['inventory_id']]);
-            if ($stock && (int)$stock['stock'] < $qty) {
-                jsonError('Stok tidak cukup. Stok tersedia: ' . (int)$stock['stock']);
-            }
-        }
-
-        $grossLine = (float)$line['sell_price'] * $qty;
-        $discount = min($grossLine, (float)($line['discount'] ?? 0));
-        $lineTotal = max(0, $grossLine - $discount);
-
-        db_update('sales_items', [
-            'quantity'   => $qty,
-            'discount'   => $discount,
-            'line_total' => $lineTotal,
-        ], 'id = ? AND sale_id = ?', [$itemId, $saleId]);
-
-        $totals = refreshSaleSummary($saleId);
-        db_update('sales_transactions', [
-            'status' => $totals['grand_total'] > 0 ? 'open' : 'draft',
-        ], 'id = ?', [$saleId]);
-
-        jsonSuccess(['sale_id' => $saleId], 'Quantity item diperbarui');
-    }
-
-    if ($action === 'remove_item') {
-        $saleId = (int)($data['sale_id'] ?? 0);
-        $itemId = (int)($data['item_id'] ?? 0);
-
-        if (!$saleId || !$itemId) jsonError('sale_id dan item_id wajib diisi');
-
-        $sale = getSaleById($saleId);
-        if (!$sale) jsonError('Transaksi tidak ditemukan', 404);
-        assertSaleEditable($sale);
-
-        $item = db_one("SELECT * FROM sales_items WHERE id = ? AND sale_id = ?", [$itemId, $saleId]);
-        if (!$item) jsonError('Item transaksi tidak ditemukan', 404);
-
-        db()->beginTransaction();
+        $qty = $action === 'remove_item' ? 0 : filter_var($data['quantity'] ?? null, FILTER_VALIDATE_INT);
+        if (!$saleId || !$itemId || $qty === false || $qty < 0) jsonError('Rincian atau jumlah tidak valid.');
         try {
-            db_delete('sales_items', 'id = ? AND sale_id = ?', [$itemId, $saleId]);
+            lockSale($saleId);
+            $line = db_one('SELECT * FROM sales_items WHERE id=? AND sale_id=?', [$itemId, $saleId]);
+            if (!$line || $line['is_promo_item']) throw new DomainException('Baris ini tidak dapat diubah.');
+            if ($qty === 0) {
+                db_delete('sales_items', 'id=? AND sale_id=?', [$itemId, $saleId]);
+            } else {
+                if ($line['serial_number'] !== null && $qty !== 1) throw new DomainException('Satu unit per nomor seri.');
+                if ($line['inventory_id']) {
+                    $stock = db_one('SELECT stock FROM inventory WHERE id=?', [$line['inventory_id']]);
+                    if (!$stock || $stock['stock'] < $qty) throw new DomainException('Stok tidak cukup.');
+                }
+                $gross = (float)$line['sell_price'] * $qty;
+                $discount = min($gross, (float)$line['discount']);
+                db_update('sales_items', ['quantity'=>$qty, 'discount'=>$discount, 'line_total'=>$gross-$discount],
+                    'id=? AND sale_id=?', [$itemId, $saleId]);
+            }
             $totals = refreshSaleSummary($saleId);
-            db_update('sales_transactions', [
-                'status' => $totals['grand_total'] > 0 ? 'open' : 'draft',
-            ], 'id = ?', [$saleId]);
+            db_update('sales_transactions', ['status'=>$totals['grand_total'] > 0 ? 'open' : 'draft'], 'id=?', [$saleId]);
             db()->commit();
         } catch (Throwable $e) {
-            db()->rollBack();
-            jsonError('Gagal menghapus item: ' . $e->getMessage(), 500);
+            if (db()->inTransaction()) db()->rollBack();
+            jsonError($e instanceof DomainException || APP_DEBUG ? $e->getMessage() : 'Gagal mengubah item.');
         }
-
-        jsonSuccess(['sale_id' => $saleId], 'Item berhasil dihapus');
+        jsonSuccess(['sale_id'=>$saleId], 'Keranjang diperbarui');
     }
 
     if ($action === 'pay') {
-        $saleId     = (int)($data['sale_id'] ?? 0);
-        $methodPay  = trim($data['payment_method'] ?? '');
-        $paidInput  = (float)($data['paid_amount'] ?? 0);
-        $isDP       = !empty($data['is_dp']);
-        $trxDiscount= max(0, (float)($data['discount'] ?? 0));
-        $trxTax     = max(0, (float)($data['tax'] ?? 0));
-        $notes      = trim($data['notes'] ?? '');
-
-        if (!$saleId) jsonError('sale_id wajib diisi');
-        if ($paidInput <= 0) jsonError('Jumlah bayar harus lebih dari 0');
-        if (empty($methodPay)) jsonError('Metode pembayaran wajib dipilih');
-
-        $sale = getSaleById($saleId);
-        if (!$sale) jsonError('Transaksi tidak ditemukan', 404);
-        if (($sale['status'] ?? '') === 'voided') jsonError('Transaksi sudah dibatalkan');
-        if (($sale['payment_status'] ?? '') === 'lunas') jsonError('Transaksi sudah lunas');
-
-        $items = db_query("SELECT * FROM sales_items WHERE sale_id = ?", [$saleId]);
-        if (empty($items)) jsonError('Belum ada item dalam transaksi');
-
-        db()->beginTransaction();
-        try {
+        $proof = $_FILES['proof'] ?? null;
+        $data['proof_hash'] = null;
+        if ($proof) {
+            try {
+                $proof = Checkout::validateProof($proof);
+                $data['proof_hash'] = hash_file('sha256', $proof['tmp_name']);
+            } catch (DomainException $e) {
+                jsonError($e->getMessage());
+            }
+        }
+        Checkout::run('sale.pay', $data, static function (Checkout $transaction) use ($data, $user, $proof) {
+            $saleId = (int)($data['sale_id'] ?? 0);
+            $methodPay = Checkout::method($data['payment_method'] ?? null);
+            $paidInput = Checkout::amount($data['paid_amount'] ?? null);
+            $isDP = !empty($data['is_dp']);
+            $notes = trim($data['notes'] ?? '');
+            $sale = lockSale($saleId, true);
+            $items = db_query('SELECT * FROM sales_items WHERE sale_id=?', [$saleId]);
+            if (!$items) throw new DomainException('Belum ada item dalam transaksi.');
+            if (isset($data['snapshot']) && $data['snapshot'] !== saleSnapshot($sale, $items)) {
+                throw new DomainException('Keranjang berubah. Muat ulang sebelum menerima pembayaran.');
+            }
+            Checkout::checkBalance('sale', $saleId, (int)$sale['paid_total'], $data);
+            $trxDiscount = Checkout::amount($data['discount'] ?? $sale['discount']);
+            $trxTax = Checkout::amount($data['tax'] ?? $sale['tax']);
+            if ($sale['payment_status'] === 'dp' &&
+                ($trxDiscount !== (int)$sale['discount'] || $trxTax !== (int)$sale['tax'])) {
+                throw new DomainException('Diskon dan pajak terkunci setelah DP.');
+            }
             $totals = refreshSaleSummary($saleId, $trxDiscount, $trxTax);
+            StockAvailability::checkSale(db(), $saleId);
             $grandTotal  = (float)$totals['grand_total'];
+            if (isset($data['expected_total']) && (int)$data['expected_total'] !== (int)$grandTotal) {
+                throw new DomainException('Total retail berubah. Muat ulang keranjang sebelum menerima pembayaran.');
+            }
             $paidBefore  = (float)$sale['paid_total'];
-            $remaining   = max(0, $grandTotal - $paidBefore);
+            if ($paidBefore > $grandTotal) throw new DomainException('Saldo retail melebihi tagihan.');
+            $remaining = $grandTotal - $paidBefore;
 
+            if (!$paidInput && $remaining>0) throw new DomainException('Jumlah bayar harus lebih dari 0.');
+            if (!$remaining && ($paidInput || $isDP || $methodPay!=='tunai')) {
+                throw new DomainException('Tutup tagihan nol tanpa uang atau DP melalui metode tunai.');
+            }
             if (!$isDP && $paidInput < $remaining) {
-                throw new RuntimeException('Pembayaran kurang. Sisa tagihan: ' . formatRupiah($remaining));
+                throw new DomainException('Pembayaran kurang. Sisa tagihan: ' . formatRupiah($remaining));
             }
 
             $newPaidRaw  = $paidBefore + $paidInput;
             $isNowLunas  = $newPaidRaw >= $grandTotal;
             $payStatus   = $isNowLunas ? 'lunas' : 'dp';
-            $change      = ($isNowLunas && $paidInput > $remaining) ? ($paidInput - $remaining) : 0;
-            $acceptedPay = min($paidInput, $remaining);
+            $settlement = PromoPricing::payment($remaining, $paidInput, $methodPay);
+            $change = $settlement['change'];
+            $acceptedPay = $settlement['received'];
+            $receipt = $methodPay === 'tunai' ? null : $transaction->saveRetailProof($saleId, $proof);
 
-            db_insert('sales_payments', [
+            StockUnits::retail($saleId, $sale['payment_status'] === 'dp', $isNowLunas);
+            $salesPaymentId = db_insert('sales_payments', [
                 'sale_id'      => $saleId,
                 'method'       => $methodPay,
-                'amount'       => $paidInput,
+                'amount'       => $acceptedPay,
                 'reference_no' => null,
                 'notes'        => $notes ?: null,
                 'received_by'  => $user['id'],
@@ -586,38 +524,43 @@ if ($method === 'POST') {
                 'paid_at'        => $isNowLunas ? date('Y-m-d H:i:s') : ($sale['paid_at'] ?? null),
             ], 'id = ?', [$saleId]);
 
+            $financeId = null;
             if ($acceptedPay > 0) {
-                db_insert('finance_logs', [
+                $financeId = db_insert('finance_logs', [
                     'type'        => 'pendapatan',
                     'description' => 'Pembayaran retail ' . ($sale['sale_number'] ?? '') . ($isNowLunas ? ' (Lunas)' : ' (DP)'),
                     'amount'      => $acceptedPay,
+                    'receipt_photo' => $receipt,
                     'period'      => date('Y-m'),
                     'user_id'     => $user['id'],
                 ]);
             }
 
+            PaymentJournal::record(db(), [
+                'sale_id' => $saleId, 'finance_log_id' => $financeId, 'sales_payment_id' => $salesPaymentId,
+                'tendered' => $paidInput, 'received' => $acceptedPay, 'change_amount' => $change,
+                'method' => $methodPay, 'payment_status' => $isNowLunas ? 'lunas' : 'dp',
+                'receipt_photo' => $receipt,
+                'received_by' => $user['id'], 'request_id' => $data['request_id'],
+            ]);
+
             logAudit('payment', 'sales_transactions', $saleId, null, [
-                'amount'         => $paidInput,
-                'accepted'       => $acceptedPay,
-                'method'         => $methodPay,
+                'amount'         => $acceptedPay,
+                'payment_method' => $methodPay,
                 'payment_status' => $payStatus,
                 'grand_total'    => $grandTotal,
             ]);
 
-            db()->commit();
-
-            jsonSuccess([
+            return [[
+                'received'        => $acceptedPay,
                 'sale_id'         => $saleId,
                 'payment_status'  => $payStatus,
                 'grand_total'     => $grandTotal,
                 'paid_total'      => min($newPaidRaw, $grandTotal),
                 'remaining'       => max(0, $grandTotal - min($newPaidRaw, $grandTotal)),
                 'change_amount'   => $change,
-            ], $isNowLunas ? 'Transaksi retail lunas' : 'Pembayaran DP retail tersimpan');
-        } catch (Throwable $e) {
-            db()->rollBack();
-            jsonError($e->getMessage(), 400);
-        }
+            ], $isNowLunas ? 'Transaksi retail lunas' : 'Pembayaran DP retail tersimpan'];
+        });
     }
 
     jsonError('Action POST tidak valid', 400);

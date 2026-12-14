@@ -29,7 +29,23 @@ if ($isManualWeb) {
     echo "[INFO] Manual backup oleh: " . ($user['full_name'] ?? 'Admin') . "\n";
 }
 
+require_once BASE_PATH.'/includes/health.php';
+if ($isCli && is_file(DB_PATH)) ShopHealth::start('backup');
 $source      = DB_PATH;
+require_once BASE_PATH . '/includes/backup-runner.php';
+if (fullBackupEnabled()) {
+    try {
+        $full = createFullBackup();
+        if ($isCli) ShopHealth::job('backup','ok');
+        echo '[OK] ' . $full['filename'] . ' ' . fullBackupMessage($full) . PHP_EOL;
+        exit(0);
+    } catch (Throwable $error) {
+        $code = preg_match('/^[A-Z0-9_]+$/D', $error->getMessage()) ? $error->getMessage() : 'BACKUP_GAGAL';
+        echo '[ERROR] Cadangan lengkap gagal. ' . $code . PHP_EOL;
+        exit(1);
+    }
+}
+
 $backupDir   = BACKUP_PATH;
 $retainCount = BACKUP_RETAIN_COUNT; // default 7
 $walPath     = $source . '-wal';
@@ -206,5 +222,6 @@ if ($existingBackups !== false && is_array($existingBackups)) {
     $existingBackups = [];
 }
 
+if ($isCli) ShopHealth::job('backup','ok');
 echo "[DONE] Backup selesai. Total backup tersimpan: " . count($existingBackups) . "\n";
 exit(0);

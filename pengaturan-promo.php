@@ -1,236 +1,173 @@
 <?php
-require_once 'includes/auth.php';
-require_once 'includes/db.php';
-enforce_role(['admin', 'manajer']);
-$title = "Pengaturan Promo";
-require_once 'templates/header.php';
-require_once 'templates/sidebar.php';
-
-// Ambil list item untuk dropdown
-$inventory = db_query("SELECT id, name FROM inventory WHERE is_active = 1 AND type = 'product' OR type='sparepart' OR category != '' ORDER BY name ASC");
-if (empty($inventory)) {
-     $inventory = db_query("SELECT id, name FROM inventory WHERE is_active = 1 ORDER BY name ASC");
-}
+define('BASE_PATH', __DIR__);
+require_once BASE_PATH . '/includes/config.php';
+require_once BASE_PATH . '/includes/auth.php';
+require_once BASE_PATH . '/includes/db.php';
+require_once BASE_PATH . '/includes/helpers.php';
+requireRole(['admin']);
+$pageTitle = 'Promo & Diskon';
+$activePage = 'pengaturan-promo';
+$inventory = db_query('SELECT id, name, stock FROM inventory WHERE is_active = 1 AND has_serial = 0 ORDER BY name, id');
+require BASE_PATH . '/templates/header.php';
+require BASE_PATH . '/templates/sidebar.php';
 ?>
-
-<div class="container-fluid">
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold text-primary">Daftar Promo</h6>
-            <button class="btn btn-primary btn-sm" onclick="showForm()">
-                <i class="fas fa-plus"></i> Tambah Promo
-            </button>
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered" id="promoTable">
-                    <thead>
-                        <tr>
-                            <th>Nama Promo</th>
-                            <th>Tipe</th>
-                            <th>Min. Belanja</th>
-                            <th>Reward</th>
-                            <th>Periode</th>
-                            <th>Status</th>
-                            <th>Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <!-- Diisi via Ajax -->
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Modal Form Promo -->
-<div class="modal fade" id="promoModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
-        <form id="promoForm">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="modalTitle">Tambah Promo</h5>
-                    <button class="close" type="button" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="id" id="promo_id">
-                    <div class="row">
-                        <div class="col-md-6 form-group">
-                            <label>Nama Promo <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" name="name" id="promo_name" required>
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label>Tipe Promo <span class="text-danger">*</span></label>
-                            <select class="form-control" name="type" id="promo_type" onchange="toggleRewardFields()" required>
-                                <option value="free_item">Barang Gratis</option>
-                                <option value="discount_percent">Diskon (%)</option>
-                                <option value="discount_nominal">Diskon Nominal (Rp)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-4 form-group">
-                            <label>Min. Belanja (Rp) <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text">Rp</span>
-                                </div>
-                                <input type="number" class="form-control" name="min_spend" id="promo_min_spend" required>
-                            </div>
-                        </div>
-                        
-                        <div class="col-md-8 form-group" id="field-reward-item">
-                            <label>Barang Reward</label>
-                            <select class="form-control" name="reward_item_id" id="promo_reward_item">
-                                <option value="">-- Pilih Barang--</option>
-                                <?php foreach($inventory as $item): ?>
-                                    <option value="<?= $item['id'] ?>"><?= htmlspecialchars($item['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-
-                        <div class="col-md-8 form-group" id="field-reward-value" style="display:none;">
-                            <label>Nilai Diskon</label>
-                            <input type="number" class="form-control" name="reward_value" id="promo_reward_value" placeholder="Misal: 10 untuk 10%">
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-4 form-group">
-                            <label>Mulai Tanggal</label>
-                            <input type="date" class="form-control" name="start_date" id="promo_start">
-                        </div>
-                        <div class="col-md-4 form-group">
-                            <label>Sampai Tanggal</label>
-                            <input type="date" class="form-control" name="end_date" id="promo_end">
-                        </div>
-                        <div class="col-md-4 form-group">
-                            <label>Status</label>
-                            <select class="form-control" name="is_active" id="promo_status">
-                                <option value="1">Aktif</option>
-                                <option value="0">Draft/Tidak Aktif</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-secondary" type="button" data-dismiss="modal">Batal</button>
-                    <button class="btn btn-primary" type="submit">Simpan</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-<?php require_once 'templates/footer.php'; ?>
-
+<style>
+.promo-panel{max-width:1200px;margin:auto;padding:clamp(14px,3vw,36px);font-size:14px;color:#192d44}
+.promo-panel h1{font-size:26px;font-weight:800}.promo-panel h2{font-size:17px;font-weight:700}
+.promo-panel p{color:#536478;line-height:1.6}.promo-grid{display:grid;grid-template-columns:minmax(280px,350px) minmax(0,1fr);gap:20px;margin-top:22px}
+.promo-box{background:white;border:1px solid #dde4eb;border-radius:16px;padding:20px;align-self:start}
+.promo-panel label{display:block;font-weight:600;margin:13px 0 0}
+.promo-panel :is(input:not([type=checkbox]),select){display:block;width:100%;min-width:0;border:1px solid #bac9d8;border-radius:9px;margin-top:5px;padding:9px 10px;font-weight:400}
+.promo-panel button{border:1px solid #cad6e1;border-radius:9px;padding:8px 13px;font-weight:600;font-size:13px}
+.promo-panel button[type=submit]{background:#114795;color:white;border-color:#114795}
+.promo-panel button:disabled{opacity:.55}.promo-panel [hidden]{display:none!important}
+.promo-panel :focus-visible{outline:3px solid #498dce;outline-offset:2px}
+.promo-line,.promo-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.promo-line{justify-content:space-between}.promo-actions{margin-top:16px}
+.promo-card{border-top:1px solid #e0e7ef;padding:17px 0}.promo-card:first-child{margin-top:15px}
+.promo-card h3{font-weight:700;overflow-wrap:anywhere}.promo-card small{font-weight:600;padding:4px 9px;border-radius:6px;background:#e9eff6}
+.promo-card small[data-active=true]{background:#daf5e9;color:#07583d}
+.promo-panel #promo-feedback{margin-top:12px;font-weight:600;color:#126347}.promo-panel #promo-feedback[data-error=true]{color:#ad2929}
+@media(max-width:860px){.promo-grid{grid-template-columns:1fr}.promo-box{min-width:0}}
+</style>
+<section class="promo-panel">
+  <h1>Promo dan diskon</h1>
+  <p>Berlaku untuk servis dan penjualan eceran. Jika beberapa promo memenuhi syarat, sistem memilih ambang belanja tertinggi, lalu ID terkecil.</p>
+  <p id="promo-feedback" role="status" aria-live="polite"></p>
+  <div class="promo-grid">
+    <form class="promo-box" id="promo-form">
+      <h2 id="promo-title">Tambah promo</h2>
+      <input type="hidden" name="id" value="">
+      <label>Nama promo<input name="name" required maxlength="120" placeholder="Contoh: Bonus mouse"></label>
+      <label>Minimal belanja (Rp)<input name="min_spend" type="number" required min="0" step="1" value="0"></label>
+      <label>Jenis promo<select name="type">
+        <option value="discount_nominal">Potongan rupiah</option>
+        <option value="discount_percent">Potongan persen</option>
+        <option value="free_item">Bonus barang</option>
+      </select></label>
+      <label id="promo-number"><span>Potongan (Rp)</span><input name="reward_value" type="number"></label>
+      <div id="promo-gift" hidden>
+        <label>Barang bonus<select name="reward_item_id">
+          <option value="">Pilih barang</option>
+          <?php foreach ($inventory as $item): ?>
+            <option value="<?= (int)$item['id'] ?>"><?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?> · stok <?= (int)$item['stock'] ?></option>
+          <?php endforeach; ?>
+        </select></label>
+        <p>Hanya barang aktif tanpa nomor seri. Ketersediaan diperiksa lagi saat transaksi.</p>
+      </div>
+      <label>Mulai (opsional)<input type="date" name="start_date"></label>
+      <label>Berakhir (opsional)<input type="date" name="end_date"></label>
+      <label><input name="is_active" type="checkbox" checked> Aktifkan promo</label>
+      <div class="promo-actions"><button type="submit">Simpan promo</button><button type="reset">Batal</button></div>
+    </form>
+    <section class="promo-box">
+      <div class="promo-line"><h2>Daftar promo</h2><button type="button" id="promo-refresh">Muat ulang</button></div>
+      <div id="promo-list" aria-live="polite">Memuat promo…</div>
+    </section>
+  </div>
+</section>
 <script>
-function toggleRewardFields() {
-    const type = $('#promo_type').val();
-    if(type === 'free_item') {
-        $('#field-reward-item').show();
-        $('#field-reward-value').hide();
-        $('#promo_reward_item').prop('required', true);
-        $('#promo_reward_value').prop('required', false);
-    } else {
-        $('#field-reward-item').hide();
-        $('#field-reward-value').show();
-        $('#promo_reward_item').prop('required', false);
-        $('#promo_reward_value').prop('required', true);
-    }
-}
-
-function loadPromos() {
-    $.get('api/promotions.php?action=list', function(res) {
-        if(res.success) {
-            let html = '';
-            res.data.forEach(p => {
-                let status = p.is_active == 1 ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-secondary">Tidak Aktif</span>';
-                
-                let tipeStr = p.type;
-                if(p.type === 'free_item') tipeStr = 'Barang Gratis';
-                if(p.type === 'discount_percent') tipeStr = 'Diskon %';
-                if(p.type === 'discount_nominal') tipeStr = 'Diskon Rp';
-                
-                let rewardStr = '';
-                if(p.type === 'free_item') {
-                    rewardStr = p.reward_item_name ? p.reward_item_name : '-';
-                } else if(p.type === 'discount_percent') {
-                     rewardStr = p.reward_value + '%';
-                } else {
-                     rewardStr = 'Rp' + parseFloat(p.reward_value).toLocaleString('id-ID');
-                }
-
-                html += `<tr>
-                    <td>${p.name}</td>
-                    <td>${tipeStr}</td>
-                    <td>Rp ${parseFloat(p.min_spend).toLocaleString('id-ID')}</td>
-                    <td>${rewardStr}</td>
-                    <td>${p.start_date || '-'} s/d ${p.end_date || '-'}</td>
-                    <td>${status}</td>
-                    <td>
-                        <button class="btn btn-sm btn-info" onclick='editForm(${JSON.stringify(p)})'><i class="fas fa-edit"></i></button>
-                        <button class="btn btn-sm btn-danger" onclick='deletePromo(${p.id})'><i class="fas fa-trash"></i></button>
-                    </td>
-                </tr>`;
-            });
-            $('#promoTable tbody').html(html);
-        }
-    });
-}
-
-function showForm() {
-    $('#promoForm')[0].reset();
-    $('#promo_id').val('');
-    $('#modalTitle').text('Tambah Promo');
-    toggleRewardFields();
-    $('#promoModal').modal('show');
-}
-
-function editForm(data) {
-    $('#promoForm')[0].reset();
-    $('#promo_id').val(data.id);
-    $('#promo_name').val(data.name);
-    $('#promo_type').val(data.type);
-    $('#promo_min_spend').val(data.min_spend);
-    $('#promo_reward_item').val(data.reward_item_id);
-    $('#promo_reward_value').val(data.reward_value);
-    $('#promo_start').val(data.start_date);
-    $('#promo_end').val(data.end_date);
-    $('#promo_status').val(data.is_active);
-    $('#modalTitle').text('Edit Promo');
-    toggleRewardFields();
-    $('#promoModal').modal('show');
-}
-
-$('#promoForm').submit(function(e) {
+document.addEventListener('DOMContentLoaded', () => {
+  const byId = id => document.getElementById(id);
+  const form = byId('promo-form');
+  const field = name => form.elements.namedItem(name);
+  const list = byId('promo-list');
+  const money = n => 'Rp' + Number(n).toLocaleString('id-ID');
+  const today = <?= json_encode(date('Y-m-d')) ?>;
+  const url = <?= json_encode(BASE_URL . '/api/promotions.php?action=') ?>;
+  const message = (text, error = false) => {
+    byId('promo-feedback').textContent = text;
+    byId('promo-feedback').dataset.error = String(error);
+  };
+  function mode() {
+    const gift = field('type').value === 'free_item';
+    const percent = field('type').value === 'discount_percent';
+    byId('promo-number').hidden = gift;
+    byId('promo-gift').hidden = !gift;
+    byId('promo-number').querySelector('span').textContent = percent ? 'Potongan (%)' : 'Potongan (Rp)';
+    const amount = field('reward_value');
+    amount.disabled = gift;
+    amount.required = !gift;
+    amount.min = amount.step = percent ? '0.01' : '1';
+    if (percent) amount.max = '100'; else amount.removeAttribute('max');
+    field('reward_item_id').disabled = !gift;
+    field('reward_item_id').required = gift;
+    field('end_date').min = field('start_date').value;
+  }
+  function edit(p) {
+    for (const key of ['id','name','type','min_spend','reward_value','reward_item_id','start_date','end_date'])
+      field(key).value = p[key] ?? '';
+    field('is_active').checked = Number(p.is_active) === 1;
+    byId('promo-title').textContent = 'Ubah promo #' + p.id;
+    mode();
+    field('name').focus();
+  }
+  function element(parent, tag, label, cls = '') {
+    const child = document.createElement(tag);
+    child.className = cls;
+    child.textContent = label;
+    parent.append(child);
+    return child;
+  }
+  async function request(action, data) {
+    const result = await api(url + action, data ? {method:'POST',body:data} : {});
+    if (!result.success) throw new Error(result.message || 'Gagal memproses promo.');
+    return result;
+  }
+  async function load() {
+    try {
+      const result = await request('list');
+      list.replaceChildren();
+      if (!result.data.length) element(list, 'p', 'Belum ada promo. Tambahkan promo pertama lewat formulir.');
+      for (const p of result.data) {
+        const card = element(list, 'article', '', 'promo-card');
+        const line = element(card, 'div', '', 'promo-line');
+        element(line, 'h3', '#' + p.id + ' · ' + p.name);
+        const enabled = Number(p.is_active) === 1;
+        const status = !enabled ? 'Nonaktif' : p.start_date && today < p.start_date ? 'Terjadwal'
+          : p.end_date && today > p.end_date ? 'Berakhir' : 'Aktif';
+        element(line, 'small', status).dataset.active = String(status === 'Aktif');
+        const reward = p.type === 'free_item' ? 'Bonus ' + (p.reward_item_name || 'barang tidak tersedia')
+          : 'Diskon ' + (p.type === 'discount_percent' ? Number(p.reward_value) + '%' : money(p.reward_value));
+        element(card, 'p', reward + ' · minimal ' + money(p.min_spend));
+        element(card, 'p', (p.start_date || 'Tanpa tanggal mulai') + ' — ' + (p.end_date || 'tanpa batas akhir'));
+        const actions = element(card, 'div', '', 'promo-actions');
+        element(actions, 'button', 'Ubah').onclick = () => edit(p);
+        const toggle = element(actions, 'button', enabled ? 'Nonaktifkan' : 'Aktifkan');
+        toggle.onclick = async () => {
+          toggle.disabled = true;
+          try {
+            const res = await request('toggle', {id:p.id});
+            if (Number(field('id').value) === Number(p.id)) form.reset();
+            message(res.message);
+            await load();
+          } catch (e) { message(e.message, true); } finally { toggle.disabled = false; }
+        };
+      }
+    } catch (e) { list.textContent = 'Daftar promo belum tersedia.'; message(e.message, true); }
+  }
+  field('type').onchange = field('start_date').onchange = mode;
+  form.onreset = () => setTimeout(() => {
+    field('id').value = '';
+    byId('promo-title').textContent = 'Tambah promo';
+    mode();
+  }, 0);
+  form.onsubmit = async e => {
     e.preventDefault();
-    let id = $('#promo_id').val();
-    let action = id ? 'update' : 'create';
-    
-    $.post('api/promotions.php?action='+action, $(this).serialize(), function(res) {
-        if(res.success) {
-            $('#promoModal').modal('hide');
-            loadPromos();
-        } else {
-            alert(res.message);
-        }
-    });
-});
-
-function deletePromo(id) {
-    if(confirm('Yakin hapus promo ini?')) {
-        $.post('api/promotions.php?action=delete', {id: id}, function(res) {
-            if(res.success) loadPromos();
-            else alert(res.message);
-        });
-    }
-}
-
-$(document).ready(function() {
-    loadPromos();
+    const submit = form.querySelector('[type=submit]');
+    submit.disabled = true;
+    try {
+      const data = new FormData(form);
+      data.set('is_active', field('is_active').checked ? '1' : '0');
+      const result = await request(field('id').value ? 'update' : 'create', data);
+      message(result.message);
+      form.reset();
+      await load();
+    } catch (error) { message(error.message, true); } finally { submit.disabled = false; }
+  };
+  byId('promo-refresh').onclick = load;
+  mode();
+  load();
 });
 </script>
+<?php require BASE_PATH . '/templates/footer.php'; ?>

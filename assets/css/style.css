@@ -2,7 +2,7 @@
    ServisKu — Global Styles (Tailwind Migration Complete)
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@font-face{font-family:Inter;src:url('./inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
 
 /* ── Custom Utilities Preserved for Specific use-cases ── */
 .print-only {
@@ -123,6 +123,18 @@
 .autocomplete-list::-webkit-scrollbar-thumb {
   background-color: rgba(113, 124, 130, 0.35);
   border-radius: 999px;
+}
+
+@media (max-width: 1023px) {
+  main header .header-intake { display: none; }
+}
+
+@media (max-width: 560px) {
+  .cashier-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: .5rem; }
+  .cashier-actions > * { justify-content: center; padding-inline: .5rem; }
+  .cashier-actions > button { grid-column: 1 / -1; grid-row: 2; }
+  #search-area > div { padding: 1rem; }
+  #service-search-input { font-size: .875rem; }
 }
 
 .autocomplete-list::-webkit-scrollbar-track {

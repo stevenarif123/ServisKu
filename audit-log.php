@@ -1,6 +1,6 @@
 <?php
 // =============================================================================
-// ServisKu - Halaman Audit Log
+// ServisKu - Halaman Riwayat aktivitas
 // =============================================================================
 define('BASE_PATH', __DIR__);
 require_once BASE_PATH . '/includes/config.php';
@@ -10,7 +10,7 @@ require_once BASE_PATH . '/includes/helpers.php';
 
 requireRole(['admin']);
 
-$pageTitle  = 'Audit Log';
+$pageTitle  = 'Riwayat aktivitas';
 $activePage = 'audit';
 
 $page    = max(1, (int)($_GET['page'] ?? 1));
@@ -63,14 +63,14 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-6">
+<div class="sk-section p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-6">
     <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-2">
         <div>
             <h1 class="text-3xl font-bold tracking-tight text-on-surface flex items-center gap-3">
                 <span class="material-symbols-outlined text-primary text-4xl">list_alt</span>
-                Audit Log
+                Riwayat aktivitas
             </h1>
-            <p class="text-on-surface-variant font-medium text-sm mt-2"><?= number_format($total) ?> entri log sistem tercatat.</p>
+            <p class="text-on-surface-variant font-medium text-sm mt-2"><?= number_format($total) ?> aktivitas tercatat. Gunakan filter untuk menelusuri perubahan.</p>
         </div>
     </div>
 
@@ -83,7 +83,7 @@ include BASE_PATH . '/templates/sidebar.php';
             </div>
             
             <div class="relative w-full sm:w-auto">
-                <select name="action_filter" class="w-full appearance-none pl-4 pr-10 py-2.5 bg-surface-container border border-outline-variant/30 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-sm transition-all outline-none">
+                <select aria-label="Saring tindakan" name="action_filter" class="w-full appearance-none pl-4 pr-10 py-2.5 bg-surface-container border border-outline-variant/30 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-sm transition-all outline-none">
                     <option value="">Semua Aksi</option>
                     <?php foreach ($actions as $a): ?>
                     <option value="<?= htmlspecialchars($a['action']) ?>" <?= $action===$a['action']?'selected':'' ?>>

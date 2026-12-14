@@ -33,7 +33,13 @@ define('LOG_PATH',    BASE_PATH . '/logs');
 define('SESSION_PATH', BASE_PATH . '/storage/sessions');
 
 // ── Timezone ──────────────────────────────────────────────────────────────────
-date_default_timezone_set('Asia/Jakarta');
+// Zona toko untuk batas hari laporan dan tampilan. Jurnal transaksi disimpan dalam UTC.
+$shopTimezone = getenv('SERVISKU_TIMEZONE') ?: 'Asia/Makassar';
+if (!in_array($shopTimezone, DateTimeZone::listIdentifiers(), true)) {
+    throw new RuntimeException('SERVISKU_TIMEZONE harus berupa zona waktu IANA yang valid.');
+}
+define('SHOP_TIMEZONE', $shopTimezone);
+date_default_timezone_set(SHOP_TIMEZONE);
 
 // ── Session ───────────────────────────────────────────────────────────────────
 if (session_status() === PHP_SESSION_NONE) {
@@ -48,15 +54,10 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // ── Mode Aplikasi ─────────────────────────────────────────────────────────────
-define('APP_DEBUG', true); // Set false untuk production
-
-if (APP_DEBUG) {
-    ini_set('display_errors', 1);
-    error_reporting(E_ALL);
-} else {
-    ini_set('display_errors', 0);
-    error_reporting(0);
-}
+// Tampilkan rincian galat hanya saat pengembang mengaktifkannya secara eksplisit.
+define('APP_DEBUG', getenv('SERVISKU_DEBUG') === '1');
+ini_set('display_errors', APP_DEBUG ? '1' : '0');
+error_reporting(E_ALL);
 
 // ── Upload Settings ───────────────────────────────────────────────────────────
 define('MAX_UPLOAD_SIZE', 5 * 1024 * 1024); // 5MB

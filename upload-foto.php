@@ -1,6 +1,6 @@
 <?php
 // =============================================================================
-// ServisKu - Upload Foto Servis (Mobile First)
+// ServisKu - Unggah foto Servis (Mobile First)
 // =============================================================================
 define('BASE_PATH', __DIR__);
 require_once BASE_PATH . '/includes/config.php';
@@ -10,7 +10,7 @@ require_once BASE_PATH . '/includes/helpers.php';
 
 requireRole(['admin', 'kasir', 'teknisi']);
 
-$pageTitle = 'Upload Foto Servis';
+$pageTitle = 'Unggah foto Servis';
 $activePage = 'upload-foto';
 
 $prefillServiceId = (int) ($_GET['service_id'] ?? 0);
@@ -19,14 +19,14 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="p-4 md:p-8 w-full max-w-7xl mx-auto">
+<div class="sk-section p-4 md:p-8 w-full max-w-7xl mx-auto">
     <div class="mb-6 md:mb-8">
-        <h2 class="text-2xl md:text-3xl font-bold tracking-tight text-on-surface flex items-center gap-2">
+        <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-on-surface flex items-center gap-2">
             <span class="material-symbols-outlined text-primary text-3xl">photo_camera</span>
-            Upload Foto Kondisi Servis
-        </h2>
+            Foto kondisi perangkat
+        </h1>
         <p class="text-on-surface-variant text-sm mt-2">
-            Halaman ini dioptimalkan untuk HP: pilih servis yang belum punya foto, ambil dari kamera, lalu upload cepat.
+            Dari HP, pilih servis yang belum punya foto, ambil dari kamera, lalu upload cepat.
         </p>
     </div>
 
@@ -92,7 +92,7 @@ include BASE_PATH . '/templates/sidebar.php';
         <section class="bg-surface-container-lowest border border-outline-variant/20 rounded-2xl p-4 shadow-sm" id="upload-panel">
             <h3 class="font-bold text-on-surface text-sm uppercase tracking-wider flex items-center gap-2 mb-3">
                 <span class="material-symbols-outlined text-[18px] text-primary">upload</span>
-                Upload Foto
+                Unggah foto
             </h3>
 
             <div id="selected-service-empty" class="text-sm text-on-surface-variant bg-surface-container-low rounded-xl p-4 border border-outline-variant/10">
@@ -138,7 +138,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 </div>
 
                 <button id="btn-upload" class="w-full px-4 py-3 rounded-xl bg-status-success text-white text-sm font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all" disabled>
-                    Upload Foto ke Servis
+                    Unggah foto ke Servis
                 </button>
 
                 <div class="mt-4">

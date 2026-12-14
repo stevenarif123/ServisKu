@@ -23,18 +23,18 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-8">
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+<div class="sk-section p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-8">
+    <div class="flex flex-wrap justify-between items-start gap-4">
         <div>
             <h1 class="text-3xl font-bold tracking-tight text-on-surface flex items-center gap-3">
                 <span class="material-symbols-outlined text-primary text-4xl">payments</span>
-                Kasir & Pembayaran
+                Pembayaran servis
             </h1>
-            <p class="text-on-surface-variant font-medium text-sm mt-2">Proses pembayaran tagihan servis pelanggan</p>
+            <p class="text-on-surface-variant mt-2">Pilih tiket untuk mencatat DP atau pelunasan.</p>
         </div>
-        <div class="flex gap-3">
+        <div class="cashier-actions flex flex-wrap gap-3">
             <a href="<?= BASE_URL ?>/kasir-retail.php" class="px-4 py-2.5 bg-primary text-on-primary rounded-xl font-medium hover:opacity-90 transition-all flex items-center gap-2 text-sm shadow-sm">
-                <span class="material-symbols-outlined text-lg">point_of_sale</span> POS Retail
+                <span class="material-symbols-outlined text-lg">point_of_sale</span> Eceran
             </a>
             <button class="px-4 py-2.5 bg-surface-container-low border border-outline-variant/30 text-on-surface rounded-xl font-medium hover:bg-surface-container-highest transition-colors flex items-center gap-2 text-sm shadow-sm" onclick="openModal('modal-expense')">
                 <span class="material-symbols-outlined text-lg">receipt_long</span> Catat Pengeluaran
@@ -49,19 +49,17 @@ include BASE_PATH . '/templates/sidebar.php';
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start relative">
         
         <!-- SEARCH AREA (Takes full width if no service selected, or hidden) -->
+        <p id="bill-loading" role="status" class="sk-panel col-span-1 lg:col-span-12 p-6" <?= $presetId ? '' : 'hidden' ?>>Memuat tagihan…</p>
         <div id="search-area" class="col-span-1 lg:col-span-12 <?= $presetId ? 'hidden' : '' ?>">
             <div class="bg-surface-container-lowest rounded-2xl p-10 border border-outline-variant/20 shadow-lg shadow-outline-variant/5 text-center max-w-6xl mx-auto">
-                <span class="material-symbols-outlined text-primary/20 text-[80px] mb-4">point_of_sale</span>
-                <h2 class="text-title-md font-bold mb-2 text-on-surface text-xl">Cari Servis untuk Diproses</h2>
-                <p class="text-on-surface-variant text-sm mb-8">Ketik nomor servis atau nama pelanggan pada kolom di bawah</p>
-                
-                <div class="relative max-w-md mx-auto mb-10">
+                <label class="sk-find-label" for="service-search-input">Cari tiket</label>
+                <div class="relative sk-find-box">
                     <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
                     <input type="text" id="service-search-input"
                            class="w-full pl-12 pr-4 py-4 bg-surface-container border border-outline-variant/30 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-base transition-all outline-none shadow-inner"
-                           placeholder="Cari SRV-... atau Nama Pelanggan"
+                           placeholder="Nomor servis atau nama" aria-label="Cari nomor servis atau nama pelanggan"
                            oninput="searchService(this.value)"
-                           onblur="setTimeout(() => document.getElementById('service-search-results').classList.remove('show'), 200)"
+                           aria-controls="service-search-results"
                            autocomplete="off">
                     <div id="service-search-results" class="autocomplete-list absolute top-full mt-1 left-0 right-0 z-50 bg-surface-container-lowest border border-outline-variant/20 rounded-xl shadow-xl overflow-hidden max-h-64 overflow-y-auto"></div>
                 </div>
@@ -73,7 +71,7 @@ include BASE_PATH . '/templates/sidebar.php';
                             c.name AS customer_name,
                             s.device_brand, s.device_model, s.device_type
                      FROM services s JOIN customers c ON c.id = s.customer_id
-                     WHERE s.payment_status != 'lunas' AND s.status IN ('selesai','siap_diambil','dikerjakan')
+                     WHERE s.deleted_at IS NULL AND s.payment_status != 'lunas' AND s.status IN ('selesai','siap_diambil','dikerjakan')
                       ORDER BY CASE s.status WHEN 'siap_diambil' THEN 0 WHEN 'selesai' THEN 1 ELSE 2 END, s.created_at ASC
                       LIMIT 6"
                 );
@@ -84,13 +82,13 @@ include BASE_PATH . '/templates/sidebar.php';
                             s.device_brand, s.device_model, s.device_type
                      FROM services s
                      JOIN customers c ON c.id = s.customer_id
-                     ORDER BY s.created_at DESC
+                     WHERE s.deleted_at IS NULL ORDER BY s.created_at DESC
                      LIMIT 20"
                 );
 
                 $recentCustomers = db_query(
                     "SELECT id, name, phone, total_services
-                     FROM customers
+                     FROM customer_directory
                      ORDER BY total_services DESC, name ASC
                      LIMIT 12"
                 );
@@ -204,7 +202,7 @@ include BASE_PATH . '/templates/sidebar.php';
         </div>
 
         <!-- BILL INVOICE AREA -->
-        <div id="bill-area" class="col-span-1 lg:col-span-7 xl:col-span-8 <?= $presetId ? '' : 'hidden' ?>">
+        <div id="bill-area" class="col-span-1 lg:col-span-7 xl:col-span-8 hidden">
             <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10">
                 <!-- Header -->
                 <div class="bg-surface-container p-6 md:p-8 border-b border-outline-variant/10 flex flex-col md:flex-row md:justify-between md:items-start gap-4">
@@ -322,29 +320,30 @@ include BASE_PATH . '/templates/sidebar.php';
                 <!-- Paid Notice Overlay -->
                 <div id="paid-notice" class="hidden m-6 p-8 bg-[radial-gradient(ellipse_at_top,_rgba(34,197,94,0.15)_0%,_transparent_70%)] border border-status-success/40 rounded-2xl text-center">
                     <span class="material-symbols-outlined text-[64px] text-status-success mb-4 drop-shadow-md">check_circle</span>
-                    <h3 class="text-2xl font-bold text-status-success mb-2 tracking-tight">Servis Lunas</h3>
+                    <h3 class="text-2xl font-bold text-status-success mb-2 tracking-tight">Pembayaran lunas</h3>
                     <p class="text-on-surface-variant text-sm mb-6" id="paid-notice-detail"></p>
                     <div class="flex flex-col sm:flex-row gap-3 justify-center">
                         <button class="px-6 py-3 bg-surface-container-lowest border-2 border-outline-variant/20 hover:border-primary text-on-surface font-bold rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2" onclick="printReceipt()">
                             <span class="material-symbols-outlined text-lg">print</span> Cetak Nota
                         </button>
                         <button class="px-6 py-3 bg-primary text-on-primary font-bold rounded-xl shadow-[0_8px_20px_-4px_rgba(60,96,138,0.3)] hover:scale-105 active:scale-95 transition-all" onclick="resetKasir()">
-                            Proses Servis Lain
+                            Tiket lain
                         </button>
+                        <a hidden class="sk-button" id="paid-handoff">Serahkan unit</a>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- PAYMENT PANEL AREA -->
-        <div id="payment-form-area" class="col-span-1 lg:col-span-5 xl:col-span-4 <?= $presetId ? '' : 'hidden' ?>">
+        <div id="payment-form-area" class="col-span-1 lg:col-span-5 xl:col-span-4 hidden">
             <div class="bg-surface-container-lowest rounded-2xl shadow-[0_12px_32px_-4px_rgba(42,52,57,0.06)] overflow-hidden border border-outline-variant/10 sticky top-24">
                 <div class="p-6 bg-surface-container-low/50 border-b border-outline-variant/10 font-bold text-on-surfaceflex items-center gap-2 uppercase tracking-widest text-xs">
-                    <span class="material-symbols-outlined text-[16px]">account_balance_wallet</span> Panel Pembayaran
+                    <span class="material-symbols-outlined text-[16px]">account_balance_wallet</span> Pembayaran
                 </div>
 
                 <div class="px-6 py-8 text-center bg-gradient-to-b from-surface-container-low/50 to-transparent border-b border-outline-variant/10">
-                    <p class="text-[0.65rem] font-bold text-on-surface-variant uppercase tracking-widest mb-1">Total Tagihan Final</p>
+                    <p class="text-[0.65rem] font-bold text-on-surface-variant uppercase tracking-widest mb-1">Sisa tagihan</p>
                     <p class="text-4xl font-extrabold text-primary tracking-tighter" id="total-bill-big">Rp 0</p>
                 </div>
 
@@ -429,23 +428,23 @@ include BASE_PATH . '/templates/sidebar.php';
 
                     <!-- Input Nominal -->
                     <div>
-                        <p class="text-xs font-bold text-on-surface-variant mb-3 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">price_check</span> Jumlah Bayar Diterima</p>
+                        <p class="text-xs font-bold text-on-surface-variant mb-3 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">price_check</span> Uang diterima</p>
                         <div class="relative">
                             <span class="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg font-bold">Rp</span>
                             <input type="text" id="bayar-input" class="w-full pl-12 pr-4 py-4 bg-surface-container-low border-2 border-outline-variant/30 focus:border-primary focus:ring-4 focus:ring-primary/10 rounded-xl text-2xl tracking-tighter font-bold text-right transition-all outline-none" data-rupiah placeholder="0" oninput="calcKembalian()">
                         </div>
 
-                        <div class="grid grid-cols-3 gap-2 mt-3">
+                        <div class="grid grid-cols-3 gap-2 mt-3 sk-cash-options">
                             <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setExactPay()">Uang Pas</button>
-                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(50000)">50K</button>
-                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(100000)">100K</button>
-                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(150000)">150K</button>
-                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(200000)">200K</button>
-                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(500000)">500K</button>
+                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(50000)">Rp50.000</button>
+                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(100000)">Rp100.000</button>
+                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(150000)">Rp150.000</button>
+                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(200000)">Rp200.000</button>
+                            <button class="px-2 py-2 bg-surface-container hover:bg-surface-container-highest border border-outline-variant/20 rounded-lg text-[0.7rem] font-bold text-on-surface transition-colors" onclick="setQuickPay(500000)">Rp500.000</button>
                         </div>
                     </div>
 
-                    <!-- Kembalian -->
+                    <div id="service-review" role="status" class="sk-payment-note" hidden></div>
                     <div class="flex justify-between items-center px-4 py-3 bg-surface-container border border-outline-variant/20 rounded-xl" id="kembalian-row">
                         <span class="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Kembalian</span>
                         <span id="kembalian-display" class="font-bold text-lg text-on-surface">Rp 0</span>
@@ -454,7 +453,7 @@ include BASE_PATH . '/templates/sidebar.php';
 
                 <div class="p-6 pt-0 space-y-3">
                     <button class="w-full py-4 px-6 bg-gradient-to-r from-primary to-primary-dim text-on-primary font-bold rounded-xl shadow-[0_8px_20px_-4px_rgba(60,96,138,0.3)] hover:-translate-y-0.5 active:scale-95 transition-all flex items-center justify-center gap-2" id="btn-bayar" onclick="submitPayment(false)">
-                        <span class="material-symbols-outlined">paid</span> Proses Pembayaran
+                        <span class="material-symbols-outlined">paid</span> Lunasi tagihan
                     </button>
                     <button class="w-full py-3 px-6 bg-surface-container border border-outline-variant/30 text-on-surface font-bold rounded-xl hover:bg-surface-container-highest transition-all flex items-center justify-center gap-2" id="btn-dp" onclick="submitPayment(true)">
                         <span class="material-symbols-outlined text-[18px]">save</span> Simpan sebagai DP
@@ -510,7 +509,7 @@ include BASE_PATH . '/templates/sidebar.php';
 </style>
 
 <?php
-$extraScripts = ['/assets/js/kasir.js'];
+$extraScripts = ['/assets/js/qrcode.js','/assets/js/kasir.js?v=' . filemtime(BASE_PATH . '/assets/js/kasir.js')];
 include BASE_PATH . '/templates/footer.php';
 ?>
 

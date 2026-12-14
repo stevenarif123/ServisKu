@@ -7,6 +7,11 @@ require_once BASE_PATH . '/includes/config.php';
 require_once BASE_PATH . '/includes/db.php';
 require_once BASE_PATH . '/includes/auth.php';
 require_once BASE_PATH . '/includes/helpers.php';
+require_once BASE_PATH . '/includes/promo-pricing.php';
+require_once BASE_PATH . '/includes/payment-journal.php';
+require_once BASE_PATH . '/includes/checkout.php';
+require_once BASE_PATH . '/includes/service-workflow.php';
+require_once BASE_PATH . '/includes/stock-units.php';
 require_once BASE_PATH . '/includes/wa-helper.php';
 
 requireAuth();
@@ -23,7 +28,7 @@ if ($method === 'GET') {
         $limit  = (int)($_GET['limit'] ?? 80);
         $limit  = max(1, min(200, $limit));
 
-        $where = ["s.payment_status != 'lunas'", "s.status NOT IN ('batal','diambil')"];
+        $where = ["s.deleted_at IS NULL", "s.payment_status != 'lunas'", "s.status NOT IN ('batal','diambil')"];
         $params = [];
 
         if ($status !== '') {
@@ -32,9 +37,9 @@ if ($method === 'GET') {
         }
 
         if ($search !== '') {
-            $where[] = '(s.service_number LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR s.device_brand LIKE ? OR s.device_model LIKE ?)';
+            $where[] = '(s.service_number LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR normalized_phone(c.phone) LIKE ? OR s.device_brand LIKE ? OR s.device_model LIKE ?)';
             $kw = '%' . $search . '%';
-            $params = array_merge($params, [$kw, $kw, $kw, $kw, $kw]);
+            $params = array_merge($params, [$kw, $kw, $kw, (customerPhone($search,true) ?: '#').'%', $kw, $kw]);
         }
 
         $rows = db_query(
@@ -78,27 +83,17 @@ if ($method === 'GET') {
              JOIN customers c ON c.id = s.customer_id
              LEFT JOIN users u ON u.id = s.technician_id
              LEFT JOIN users r ON r.id = s.received_by
-             WHERE s.id = ?", [$id]
+             WHERE s.id = ? AND s.deleted_at IS NULL", [$id]
         );
         if (!$svc) jsonError('Servis tidak ditemukan', 404);
 
         $receiptPath = normalizeUploadPath((string)($svc['payment_receipt_photo'] ?? ''));
-        if ($receiptPath === '') {
-            $receiptRow = db_one(
-                "SELECT receipt_photo
-                 FROM finance_logs
-                 WHERE type = 'pendapatan'
-                   AND description LIKE ?
-                   AND receipt_photo IS NOT NULL
-                   AND TRIM(receipt_photo) != ''
-                 ORDER BY id DESC
-                 LIMIT 1",
-                ['%' . $svc['service_number'] . '%']
-            );
-            if (!empty($receiptRow['receipt_photo'])) {
-                $receiptPath = normalizeUploadPath((string)$receiptRow['receipt_photo']);
-            }
-                }
+        // Sebuah bukti DP tidak dapat digunakan untuk pembayaran berikutnya.
+        if ($receiptPath !== '' && $svc['payment_status'] === 'dp'
+            && db_one("SELECT 1 FROM sqlite_master WHERE name='payment_journal'")
+            && db_one('SELECT 1 FROM payment_journal WHERE receipt_photo=?', [$receiptPath])) {
+            $receiptPath = '';
+        }
 
         $parts = db_query(
             "SELECT sd.*, i.name AS part_name, i.category
@@ -112,7 +107,7 @@ if ($method === 'GET') {
         $discount     = (float)($svc['discount'] ?? 0);
         $dpAmount     = (float)($svc['dp_amount'] ?? 0);
         $totalBill    = max(0, $totalParts + $serviceFee - $discount);
-        $sisaTagihan  = max(0, $totalBill - $dpAmount);
+        $sisaTagihan  = $svc['status'] === 'batal' ? 0 : max(0, $totalBill - $dpAmount);
 
         jsonSuccess([
             'service'          => $svc,
@@ -122,6 +117,7 @@ if ($method === 'GET') {
             'discount'         => $discount,
             'total_bill'       => $totalBill,
             'dp_amount'        => $dpAmount,
+            'refunded'         => Checkout::refunded('service', $id),
             'sisa_tagihan'     => $sisaTagihan,
             'payment_status'   => $svc['payment_status'],
             'payment_method'   => $svc['payment_method'],
@@ -133,17 +129,14 @@ if ($method === 'GET') {
 
     // List transaksi harian
     $date    = $_GET['date'] ?? date('Y-m-d');
-    $rows    = db_query(
-        "SELECT s.id, s.service_number, s.total_bill, s.paid_amount, s.payment_method,
-                s.payment_status, s.paid_at, s.service_fee,
-                c.name AS customer_name,
-                s.device_type, s.device_brand, s.device_model
-         FROM services s JOIN customers c ON c.id = s.customer_id
-         WHERE date(s.paid_at) = ? AND s.payment_status = 'lunas'
-         ORDER BY s.paid_at DESC",
-        [$date]
-    );
-    $totalRevenue = array_sum(array_column($rows, 'paid_amount'));
+    require_once BASE_PATH . '/includes/reports.php';
+    try {
+        $day = new ShopReport(substr($date,0,7),1,$date,$date);
+    } catch (DomainException | TypeError $e) {
+        jsonError('Tanggal tidak valid.',422);
+    }
+    $rows = $day->transactions('', '', 'service');
+    $totalRevenue = $day->summary['pendapatan_servis'];
     jsonSuccess(['transactions' => $rows, 'total_revenue' => $totalRevenue, 'date' => $date]);
 }
 
@@ -157,286 +150,194 @@ if ($method === 'POST') {
 
         if ($serviceId <= 0) jsonError('service_id wajib diisi');
 
-        $svc = db_one("SELECT id, service_number, payment_status, payment_receipt_photo, payment_receipt_method FROM services WHERE id = ?", [$serviceId]);
-        if (!$svc) jsonError('Servis tidak ditemukan', 404);
-
-        if (($svc['payment_status'] ?? '') === 'lunas') {
-            jsonError('Servis sudah lunas, bukti pembayaran tidak dapat diubah dari endpoint ini');
+        if (!in_array($proofMethod, ['transfer','qris','debit','kredit','lainnya'], true)) {
+            jsonError('Pilih metode nontunai untuk bukti ini.');
         }
-
         $file = $_FILES['proof'] ?? $_FILES['photo'] ?? null;
-        if (!$file) jsonError('File bukti pembayaran belum dipilih');
-
-        $uploadedPath = handleImageUpload($file, 'payment-proofs/service_' . $serviceId);
-        if (!$uploadedPath) {
-            jsonError('Gagal upload bukti pembayaran. Pastikan format gambar (JPG/PNG/WEBP) dan ukuran maksimal 5MB');
+        try {
+            $file = Checkout::validateProof($file);
+        } catch (DomainException $e) {
+            jsonError($e->getMessage());
         }
-
-        $oldPath = normalizeUploadPath((string)($svc['payment_receipt_photo'] ?? ''));
-        $newPath = normalizeUploadPath((string)$uploadedPath);
-        if ($newPath === '') {
-            jsonError('Path file bukti pembayaran tidak valid');
+        $newPath = null;
+        try {
+            Checkout::requireSchema();
+            db()->beginTransaction();
+            $locked = db_exec("UPDATE services SET version=version+1 WHERE id=? AND deleted_at IS NULL
+                AND status<>'batal' AND payment_status IN ('belum_bayar','dp')", [$serviceId]);
+            if (!$locked) throw new DomainException('Nota tidak ditemukan atau sudah ditutup.');
+            $newPath = handleImageUpload($file, 'payment-proofs/service_' . $serviceId);
+            if (!$newPath) throw new DomainException('Gagal menyimpan bukti pembayaran. Periksa format dan ukuran berkas.');
+            db_update('services', ['payment_receipt_photo'=>$newPath, 'payment_receipt_method'=>$proofMethod],
+                'id=?', [$serviceId]);
+            db_insert('service_logs', ['service_id'=>$serviceId, 'type'=>'payment_proof_uploaded',
+                'message'=>'Bukti pembayaran diunggah (' . $proofMethod . ')', 'user_id'=>currentUser()['id']]);
+            logAudit('update','services',$serviceId,null,['payment_method'=>$proofMethod]);
+            $version = db_one('SELECT version FROM services WHERE id=?', [$serviceId])['version'];
+            db()->commit();
+        } catch (Throwable $e) {
+            if (db()->inTransaction()) db()->rollBack();
+            if ($newPath) deleteUploadedFile($newPath);
+            jsonError($e instanceof DomainException ? $e->getMessage() : 'Bukti pembayaran gagal disimpan.');
         }
-
-        $user = currentUser();
-        db_update('services', [
-            'payment_receipt_photo' => $newPath,
-            'payment_receipt_method' => $proofMethod !== '' ? $proofMethod : ($svc['payment_receipt_method'] ?? null),
-        ], 'id = ?', [$serviceId]);
-
-        db_insert('service_logs', [
-            'service_id' => $serviceId,
-            'type'       => 'payment_proof_uploaded',
-            'message'    => 'Bukti pembayaran diupload' . ($proofMethod !== '' ? ' (' . $proofMethod . ')' : ''),
-            'user_id'    => $user['id'],
-        ]);
-
-        if ($oldPath !== '' && $oldPath !== $newPath) {
-            deleteUploadedFile($oldPath);
-        }
-
-        logAudit('update', 'services', $serviceId, [
-            'payment_receipt_photo' => $oldPath ?: null,
-            'payment_receipt_method' => $svc['payment_receipt_method'] ?? null,
-        ], [
-            'payment_receipt_photo' => $newPath,
-            'payment_receipt_method' => $proofMethod !== '' ? $proofMethod : ($svc['payment_receipt_method'] ?? null),
-        ]);
 
         jsonSuccess([
+            'version' => $version,
             'service_id' => $serviceId,
             'receipt_photo' => $newPath,
             'receipt_photo_url' => BASE_URL . '/' . ltrim($newPath, '/'),
-            'payment_method' => $proofMethod !== '' ? $proofMethod : ($svc['payment_receipt_method'] ?? null),
+            'payment_method' => $proofMethod,
         ], 'Bukti pembayaran berhasil diupload');
     }
 
     $data      = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-    $serviceId = (int) ($data['service_id'] ?? 0);
-    $method_   = trim($data['payment_method'] ?? '');
-    $paid      = (float) ($data['paid_amount'] ?? 0);
-    $discount  = (float) ($data['discount'] ?? 0);
-    $serviceFee= (float) ($data['service_fee'] ?? 0);
-    $receiptPhotoPayload = normalizeUploadPath((string)($data['receipt_photo'] ?? ''));
-    $isDP      = !empty($data['is_dp']);
-    $user      = currentUser();
-
-    if (!$serviceId) jsonError('service_id wajib diisi');
-    if (empty($method_)) jsonError('Metode pembayaran wajib dipilih');
-
-    // Validasi: service_fee dan discount harus non-negatif (BUG 29 fix)
-    if ($serviceFee < 0) jsonError('Biaya jasa tidak boleh negatif');
-    if ($discount < 0) jsonError('Diskon tidak boleh negatif');
-
-    $svc = db_one("SELECT * FROM services WHERE id = ?", [$serviceId]);
-    if (!$svc) jsonError('Servis tidak ditemukan', 404);
-    if ($svc['payment_status'] === 'lunas') jsonError('Servis ini sudah lunas');
-
-    $proofRequiredMethods = ['transfer', 'qris', 'debit', 'kredit', 'lainnya'];
-    $receiptPhotoFromService = normalizeUploadPath((string)($svc['payment_receipt_photo'] ?? ''));
-    $receiptPhoto = $receiptPhotoPayload ?: $receiptPhotoFromService;
-
-    if (in_array($method_, $proofRequiredMethods, true) && empty($receiptPhoto)) {
-        jsonError('Bukti pembayaran wajib diupload untuk metode non-tunai (QRIS/Transfer/Kartu/Lainnya)');
-    }
-
-    // Hitung total dari DB (Clean up old promo item first)
-    db_delete('service_details', 'service_id = ? AND is_promo_item = 1', [$serviceId]);
-    db_update('services', ['promo_id' => null], 'id = ?', [$serviceId]);
-
-    $totalPartsBeforePromo = (float) db_one(
-        "SELECT COALESCE(SUM(sell_price * quantity), 0) AS total FROM service_details WHERE service_id = ?",
-        [$serviceId]
-    )['total'];
-
-    $currentNet = $totalPartsBeforePromo + $serviceFee; // Before discount
-
-    // Cari promo
-    $date = date('Y-m-d');
-    $promo = db_one("SELECT * FROM promotions 
-                     WHERE is_active = 1 
-                     AND (start_date IS NULL OR start_date <= ?)
-                     AND (end_date IS NULL OR end_date >= ?)
-                     AND min_spend <= ?
-                     ORDER BY min_spend DESC LIMIT 1", [$date, $date, $currentNet]);
-
-    if ($promo) {
-        db_update('services', ['promo_id' => $promo['id']], 'id = ?', [$serviceId]);
-        
-        if ($promo['type'] === 'free_item' && $promo['reward_item_id']) {
-            $item = db_one("SELECT * FROM inventory WHERE id = ?", [$promo['reward_item_id']]);
-            if ($item) {
-                $itemSellPrice = (float)($item['sell_price']);
-                db_insert('service_details', [
-                    'service_id' => $serviceId,
-                    'inventory_id' => $item['id'],
-                    'quantity' => 1,
-                    'cost_price' => (float)($item['cost_price'] ?? 0),
-                    'sell_price' => $itemSellPrice,
-                    'notes' => '--PROMO-- ' . $item['name'],
-                    'installed_by' => $user['id'],
-                    'is_promo_item' => 1
-                ]);
+    if (!in_array($action, ['','pay'], true)) jsonError('Aksi kasir tidak valid.');
+    Checkout::run('service.pay', $data, static function () use ($data) {
+        $pdo = db();
+        $user = currentUser();
+        $serviceId = (int)($data['service_id'] ?? 0);
+        $method_ = Checkout::method($data['payment_method'] ?? null);
+        $paid = Checkout::amount($data['paid_amount'] ?? null);
+        $svc = db_one('SELECT * FROM services WHERE id=?', [$serviceId]);
+        if (!$svc || $svc['deleted_at'] !== null || $svc['status'] === 'batal') {
+            throw new DomainException('Servis sudah dibatalkan atau dihapus.');
+        }
+        if (!in_array($svc['payment_status'], ['belum_bayar','dp'], true)) {
+            throw new DomainException('Servis sudah lunas atau ditutup.');
+        }
+        if (isset($data['expected_version']) && (int)$data['expected_version'] !== (int)$svc['version']) {
+            throw new DomainException('Versi servis berubah. Muat ulang rincian pembayaran.');
+        }
+        $dpBefore = (int)$svc['dp_amount'];
+        Checkout::checkBalance('service', $serviceId, $dpBefore, $data);
+        if ($dpBefore !== (int)$svc['paid_amount']) throw new DomainException('Saldo servis tidak konsisten.');
+        $serviceFee = Checkout::amount($data['service_fee'] ?? $svc['service_fee']);
+        $manual = Checkout::amount($data['discount'] ?? $svc['discount']);
+        if ($svc['payment_status'] === 'dp' && $manual !== (int)$svc['discount']) {
+            throw new DomainException('Diskon terkunci setelah DP.');
+        }
+        ServiceWorkflow::verify($serviceId,$serviceFee);
+        $quote = PromoPricing::service($pdo, $serviceId, $serviceFee, $manual);
+        $totalBill = $quote['total'];
+        if (isset($data['expected_total']) && (int)$data['expected_total'] !== $totalBill) {
+            throw new DomainException('Total berubah. Muat ulang rincian sebelum menerima pembayaran.');
+        }
+        if (!$totalBill && ($paid || !empty($data['is_dp']) || $method_!=='tunai')) {
+            throw new DomainException('Tutup tagihan nol tanpa uang atau DP melalui metode tunai.');
+        }
+        if ($dpBefore > $totalBill || ($paid === 0 && $totalBill > 0)) throw new DomainException('Jumlah bayar tidak sesuai.');
+        $settlement = PromoPricing::payment($totalBill-$dpBefore, $paid, $method_);
+        $acceptedPay = $settlement['received'];
+        $kembalian = $settlement['change'];
+        $newPaid = $dpBefore + $acceptedPay;
+        $payStatus = $newPaid === $totalBill ? 'lunas' : 'dp';
+        if ($payStatus === 'dp' && array_key_exists('is_dp', $data) && !$data['is_dp']) {
+            throw new DomainException('Pembayaran kurang. Pilih Simpan DP untuk pembayaran sebagian.');
+        }
+        $receiptPhoto = null;
+        if ($method_ !== 'tunai') {
+            $receiptPhoto = $data['receipt_photo'] ?? $svc['payment_receipt_photo'];
+            if (!is_string($receiptPhoto) || $receiptPhoto !== $svc['payment_receipt_photo']
+                || $method_ !== $svc['payment_receipt_method']
+                || !preg_match("~^uploads/payment-proofs/service_{$serviceId}/img_[a-zA-Z0-9_-]+\\.(jpg|jpeg|png|webp)$~iD", $receiptPhoto)
+                || !is_file(BASE_PATH . '/' . $receiptPhoto) || !@getimagesize(BASE_PATH . '/' . $receiptPhoto)
+                || db_one('SELECT 1 FROM payment_journal WHERE receipt_photo=?', [$receiptPhoto])) {
+                throw new DomainException('Unggah bukti baru yang sesuai dengan nota dan metode pembayaran.');
             }
-        } elseif ($promo['type'] === 'discount_nominal') {
-            $discount = (float)$promo['reward_value'];
-        } elseif ($promo['type'] === 'discount_percent') {
-            $discount = $currentNet * ((float)$promo['reward_value'] / 100);
         }
-    }
-
-    $totalParts = (float) db_one(
-        "SELECT COALESCE(SUM(sell_price * quantity), 0) AS total FROM service_details WHERE service_id = ?",
-        [$serviceId]
-    )['total'];
-    $totalPartsModal = (float) db_one(
-        "SELECT COALESCE(SUM(buy_price * quantity), 0) AS total FROM service_details WHERE service_id = ? AND is_promo_item = 0",
-        [$serviceId]
-    )['total'];
-    $totalBill = max(0, $totalParts + $serviceFee - $discount);
-    $dpBefore  = (float)($svc['dp_amount'] ?? 0);
-    $sisaTagihan = max(0, $totalBill - $dpBefore);
-
-    // BUG 5 fix: Izinkan zero-cost services ditandai lunas tanpa pembayaran
-    if ($totalBill <= 0 && $paid <= 0) {
-        $paid = 0;
-        $isDP = false;
-    } elseif ($paid <= 0) {
-        jsonError('Jumlah bayar harus lebih dari 0');
-    }
-
-    // BUG 6 fix: Jika DP tapi pembayaran mencukupi sisa, otomatis jadi lunas
-    $newPaid = $dpBefore + $paid;
-    if ($isDP && $newPaid >= $totalBill) {
-        // Pembayaran DP ternyata sudah cukup untuk lunas
-        $payStatus = 'lunas';
-    } elseif ($isDP) {
-        $payStatus = 'dp';
-    } else {
-        $payStatus = ($newPaid >= $totalBill) ? 'lunas' : 'dp';
-    }
-
-    // BUG 1 fix: dp_amount tidak boleh melebihi total_bill
-    $newDpAmount = min($dpBefore + $paid, $totalBill);
-
-    $kembalian = 0;
-    if ($payStatus === 'lunas' && $paid > $sisaTagihan) {
-        $kembalian = $paid - $sisaTagihan;
-    }
-
-    $updateData = [
-        'service_fee'      => $serviceFee,
-        'discount'         => $discount,
-        'total_bill'       => $totalBill,
-        'total_parts_cost' => $totalParts,
-        'total_parts_modal'=> $totalPartsModal,
-        'payment_method'   => $method_,
-        'payment_status'   => $payStatus,
-        'paid_amount'      => min($newPaid, $totalBill),
-        'dp_amount'        => $newDpAmount,
-    ];
-
-    if (in_array($method_, $proofRequiredMethods, true)) {
-        $updateData['payment_receipt_photo'] = $receiptPhoto ?: null;
-        $updateData['payment_receipt_method'] = $method_;
-    } else {
-        $updateData['payment_receipt_photo'] = null;
-        $updateData['payment_receipt_method'] = null;
-    }
-
-    if ($payStatus === 'lunas') {
-        $updateData['paid_at'] = date('Y-m-d H:i:s');
-        // Update status servis ke siap_diambil jika sudah selesai
-        if ($svc['status'] === 'selesai') {
-            $updateData['status'] = 'siap_diambil';
+        $updateData = [
+            'service_fee'=>$serviceFee, 'discount'=>$quote['discount'], 'total_bill'=>$totalBill,
+            'total_parts_cost'=>$quote['parts'], 'total_parts_modal'=>$quote['cost'],
+            'payment_method'=>$method_, 'payment_status'=>$payStatus, 'paid_amount'=>$newPaid,
+            'dp_amount'=>$newPaid, 'version'=>(int)$svc['version']+1,
+            'payment_receipt_photo'=>$receiptPhoto, 'payment_receipt_method'=>$receiptPhoto ? $method_ : null,
+        ];
+        $shouldFinalizeStock = $payStatus === 'lunas';
+        if ($shouldFinalizeStock) {
+            $updateData['paid_at'] = date('Y-m-d H:i:s');
         }
-    }
-
-    $waLink = null;
-    $shouldFinalizeStock = ($payStatus === 'lunas' && $svc['payment_status'] !== 'lunas');
-
-    // Optimistic locking: simpan versi saat ini
-    $currentVersion = (int)($svc['version'] ?? 1);
-    $updateData['version'] = $currentVersion + 1;
-
-    $pdo = db();
-    try {
-        $pdo->beginTransaction();
-
-        // Optimistic lock check: pastikan tidak ada perubahan concurrent
-        $versionCheck = db_exec(
-            "UPDATE services SET version = ? WHERE id = ? AND version = ?",
-            [$currentVersion + 1, $serviceId, $currentVersion]
-        );
-        if ($versionCheck === 0) {
-            throw new RuntimeException('Data servis telah diubah oleh pengguna lain. Silakan refresh dan coba lagi.');
+        if (empty($quote['locked'])) {
+            db_delete('service_details', 'service_id = ? AND is_promo_item = 1', [$serviceId]);
+            $updateData['promo_id'] = $quote['promo']['id'] ?? null;
+        }
+        if ($quote['gift'] !== null) {
+            $gift = $quote['gift'];
+            db_insert('service_details', [
+                'service_id' => $serviceId,
+                'inventory_id' => $gift['id'],
+                'quantity' => 1,
+                'cost_price' => $gift['buy_price'],
+                'buy_price' => $gift['buy_price'],
+                'sell_price' => 0,
+                'notes' => '--PROMO-- ' . $gift['name'],
+                'stock_state' => 'dipesan',
+                'installed_at' => null,
+                'is_promo_item' => 1,
+            ]);
         }
 
+        StockAvailability::checkService($pdo, $serviceId);
+        StockUnits::service($serviceId, $shouldFinalizeStock ? 'settle' : 'check');
         // Stok part workshop baru benar-benar dikurangi saat pembayaran lunas.
         if ($shouldFinalizeStock) {
             finalizeStockForServicePayment($serviceId, $user['id'], $svc['service_number']);
         }
 
-        db_update('services', $updateData, 'id = ?', [$serviceId]);
+        if (db_update('services', $updateData, 'id=? AND version=?', [$serviceId, $svc['version']]) !== 1) {
+            throw new DomainException('Servis berubah. Muat ulang rincian.');
+        }
 
         // Catat ke finance_logs
-        db_insert('finance_logs', [
+        $financeId = db_insert('finance_logs', [
             'type'        => 'pendapatan',
-            'description' => "Pembayaran servis {$svc['service_number']}" . ($isDP ? ' (DP)' : ''),
-            'amount'      => $paid,
+            'description' => "Pembayaran servis {$svc['service_number']}" . ($payStatus === 'dp' ? ' (DP)' : ''),
+            'amount'      => $acceptedPay,
             'period'      => date('Y-m'),
-            'receipt_photo' => in_array($method_, $proofRequiredMethods, true) ? ($receiptPhoto ?: null) : null,
+            'receipt_photo' => $receiptPhoto,
             'user_id'     => $user['id'],
+        ]);
+
+        PaymentJournal::record($pdo, [
+            'service_id' => $serviceId, 'finance_log_id' => $financeId,
+            'tendered' => $paid, 'received' => $acceptedPay, 'change_amount' => $kembalian,
+            'method' => $method_, 'payment_status' => $payStatus,
+            'receipt_photo' => $receiptPhoto,
+            'received_by' => $user['id'], 'request_id' => $data['request_id'],
         ]);
 
         // Log servis
         db_insert('service_logs', [
             'service_id' => $serviceId,
             'type'       => 'payment',
-            'message'    => "Pembayaran {$method_}: " . formatRupiah($paid) . ($isDP ? ' (DP)' : ' (Lunas)'),
+            'message'    => "Pembayaran {$method_}: " . formatRupiah($acceptedPay) . ($payStatus === 'dp' ? ' (DP)' : ' (Lunas)'),
             'user_id'    => $user['id'],
         ]);
 
-        // WA link konfirmasi lunas
-        if ($payStatus === 'lunas') {
-            $svcFull = db_one(
-                "SELECT s.*, c.name AS customer_name, c.phone AS customer_phone
-                 FROM services s JOIN customers c ON c.id = s.customer_id WHERE s.id = ?",
-                [$serviceId]
-            );
-            $waLink = generateWALinkForService($svcFull, 'status_siap_diambil');
+        logAudit('payment', 'services', $serviceId, null, [
+            'amount'=>$acceptedPay, 'payment_method'=>$method_, 'payment_status'=>$payStatus,
+        ]);
+
+        // Hanya siapkan tautan. Tindakan cetak dan kirim menunggu hasil commit di kasir.
+        $waLink = null;
+        if ($shouldFinalizeStock && $svc['status']==='siap_diambil') {
+            $full = db_one("SELECT s.*, c.name AS customer_name, c.phone AS customer_phone
+                FROM services s JOIN customers c ON c.id=s.customer_id WHERE s.id=?", [$serviceId]);
+            $message = generateWAMessage($full,'status_siap_diambil');
+            if ($message && $full['customer_phone']) $waLink = generateWALink($full['customer_phone'], $message);
         }
-
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        jsonError(APP_DEBUG ? ('Gagal memproses pembayaran: ' . $e->getMessage()) : 'Gagal memproses pembayaran');
-    }
-
-    logAudit('payment', 'services', $serviceId, null, [
-        'amount' => $paid,
-        'method' => $method_,
-        'status' => $payStatus,
-        'receipt_photo' => in_array($method_, $proofRequiredMethods, true) ? ($receiptPhoto ?: null) : null,
-    ]);
-
-    jsonSuccess([
-        'payment_status' => $payStatus,
-        'total_bill'     => $totalBill,
-        'paid_amount'    => $updateData['paid_amount'],
-        'kembalian'      => $kembalian,
-        'wa_link'        => $waLink,
-        'print_url'      => BASE_URL . '/cetak-nota.php?id=' . $serviceId . '&type=pembayaran&print=1',
-    ], $payStatus === 'lunas' ? 'Pembayaran lunas! Kembalian: ' . formatRupiah($kembalian) : 'DP berhasil disimpan');
+        return [[
+            'payment_status'=>$payStatus, 'total_bill'=>$totalBill, 'paid_amount'=>$newPaid,
+            'received'=>$acceptedPay, 'kembalian'=>$kembalian, 'wa_link'=>$waLink,
+            'print_url'=>BASE_URL . '/cetak-nota.php?id=' . $serviceId . '&type=pembayaran&print=1',
+        ], $shouldFinalizeStock ? 'Pembayaran lunas! Kembalian: ' . formatRupiah($kembalian) : 'DP berhasil disimpan'];
+    });
 }
 
 // ── PUT: Update diskon / service fee ─────────────────────────────────────────
 if ($method === 'PUT') {
     requireRole(['admin', 'kasir']);
     $id   = (int) ($_GET['id'] ?? 0);
-    $data = json_decode(file_get_contents('php://input'), true) ?? [];
+    $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
 
     $allowed = ['service_fee', 'discount', 'warranty_days', 'warranty_notes', 'technician_id'];
     $update  = [];
@@ -445,19 +346,12 @@ if ($method === 'PUT') {
     }
     if (empty($update)) jsonError('Tidak ada data');
 
-    // Recalculate total jika ada perubahan fee/diskon
-    if (isset($update['service_fee']) || isset($update['discount'])) {
-        $svc = db_one("SELECT * FROM services WHERE id = ?", [$id]);
-        $parts = db_one(
-            "SELECT COALESCE(SUM(sell_price * quantity), 0) AS total FROM service_details WHERE service_id = ?", [$id]
-        )['total'];
-        $fee  = (float)($update['service_fee'] ?? $svc['service_fee']);
-        $disc = (float)($update['discount']    ?? $svc['discount']);
-        $update['total_bill'] = max(0, (float)$parts + $fee - $disc);
+    try {
+        $total = Checkout::editService($id, $update);
+    } catch (Throwable $e) {
+        jsonError($e instanceof DomainException ? $e->getMessage() : 'Data gagal diperbarui.', 409);
     }
-
-    db_update('services', $update, 'id = ?', [$id]);
-    jsonSuccess(['total_bill' => $update['total_bill'] ?? null], 'Data diperbarui');
+    jsonSuccess(['total_bill'=>$total], 'Data diperbarui');
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

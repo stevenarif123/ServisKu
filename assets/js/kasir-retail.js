@@ -6,6 +6,7 @@ let currentRetailSaleId = null;
 let selectedRetailCustomer = null;
 let selectedRetailItem = null;
 let retailDetail = null;
+let pendingDraft = null;
 let customerSearchTimer = null;
 let itemSearchTimer = null;
 
@@ -19,10 +20,11 @@ function formatRupiahValue(num) {
 
 function resetRetailFields() {
     selectedRetailItem = null;
+    toggleRetailSerial(false);
     retailDetail = null;
 
     document.getElementById('retail-sale-id').value = '';
-    document.getElementById('retail-sale-number').textContent = 'Draft belum dibuat';
+    document.getElementById('retail-sale-number').textContent = 'Draf belum dibuat';
     document.getElementById('retail-item-search').value = '';
     document.getElementById('retail-item-selected').value = '';
     document.getElementById('retail-item-price').value = '';
@@ -30,7 +32,12 @@ function resetRetailFields() {
     document.getElementById('retail-pay-amount').value = '';
     document.getElementById('retail-trx-discount').value = '';
     document.getElementById('retail-tax').value = '';
-    document.getElementById('retail-method').value = '';
+    selectRetailMethod('');
+    document.getElementById('retail-proof').value = '';
+    document.getElementById('retail-checkout').hidden = false;
+    document.getElementById('retail-receipt').hidden = true;
+    document.getElementById('retail-result').hidden = true;
+    document.getElementById('retail-refund-info').hidden = true;
 
     document.querySelectorAll('.retail-pay-method').forEach(btn => btn.classList.remove('active'));
 
@@ -41,9 +48,17 @@ function resetRetailFields() {
     document.getElementById('retail-paid-total').textContent = 'Rp 0';
     document.getElementById('retail-remaining').textContent = 'Rp 0';
     document.getElementById('retail-change').textContent = 'Rp 0';
+    document.getElementById('retail-review').hidden = true;
 }
 
-async function startNewRetailSale() {
+function startNewRetailSale() {
+    if (!pendingDraft) {
+        pendingDraft = loadRetailDraft().finally(() => { pendingDraft = null; });
+    }
+    return pendingDraft;
+}
+
+async function loadRetailDraft() {
     currentRetailSaleId = null;
     resetRetailFields();
 
@@ -79,8 +94,8 @@ async function startNewRetailSale() {
 }
 
 async function ensureRetailSaleExists() {
-    if (currentRetailSaleId) return true;
-    await startNewRetailSale();
+    if (pendingDraft) await pendingDraft;
+    else if (!currentRetailSaleId) await startNewRetailSale();
     return !!currentRetailSaleId;
 }
 
@@ -94,11 +109,14 @@ function renderRetailCustomers(rows) {
 
     el.innerHTML = rows.map(c => `
         <button type="button" class="w-full text-left px-3 py-2 hover:bg-surface-container text-sm border-b border-outline-variant/10 last:border-0"
-                onclick='selectRetailCustomer(${JSON.stringify(c)})'>
+                data-pick="c">
             <div class="font-semibold text-on-surface">${escHtml(c.name)}</div>
             <div class="text-xs text-on-surface-variant">${escHtml(c.phone || '-')}</div>
         </button>
     `).join('');
+    el.querySelectorAll('button[data-pick]').forEach((button, index) => {
+        button.onclick = () => selectRetailCustomer(rows[index]);
+    });
     el.classList.remove('hidden');
 }
 
@@ -171,11 +189,14 @@ function renderRetailItems(rows) {
 
     el.innerHTML = rows.map(i => `
         <button type="button" class="w-full text-left px-3 py-2 hover:bg-surface-container text-sm border-b border-outline-variant/10 last:border-0"
-                onclick='selectRetailItem(${JSON.stringify(i)})'>
+                data-pick="i">
             <div class="font-semibold text-on-surface">${escHtml(i.name)}</div>
             <div class="text-xs text-on-surface-variant">SKU: ${escHtml(i.sku || '-')} · Stok: ${i.stock} ${escHtml(i.unit || 'pcs')} · ${formatRupiahValue(i.sell_price)}</div>
         </button>
     `).join('');
+    el.querySelectorAll('button[data-pick]').forEach((button, index) => {
+        button.onclick = () => selectRetailItem(rows[index]);
+    });
     el.classList.remove('hidden');
 }
 
@@ -199,8 +220,19 @@ async function searchRetailItem(q) {
     renderRetailItems(res.data || []);
 }
 
+function toggleRetailSerial(tracked) {
+    const qty = document.getElementById('retail-item-qty');
+    const sn = document.getElementById('retail-sn');
+    qty.readOnly = tracked;
+    if (tracked) qty.value = '1';
+    sn.value = '';
+    document.getElementById('retail-sn-field').classList.toggle('hidden', !tracked);
+    if (tracked) sn.focus();
+}
+
 function selectRetailItem(item) {
     selectedRetailItem = item;
+    toggleRetailSerial(Number(item.has_serial) === 1);
     document.getElementById('retail-item-search').value = item.name;
     document.getElementById('retail-item-selected').value = `${item.name} (Stok: ${item.stock} ${item.unit || 'pcs'})`;
     document.getElementById('retail-item-price').value = Number(item.sell_price || 0).toLocaleString('id-ID');
@@ -213,10 +245,16 @@ async function addRetailItem() {
         return;
     }
 
-    const qty = parseInt(document.getElementById('retail-item-qty').value, 10) || 0;
+    const item = selectedRetailItem;
+    const qty = Number(document.getElementById('retail-item-qty').value);
+    const serial = document.getElementById('retail-sn').value.trim();
+    if (Number(item.has_serial) === 1 && !serial) {
+        toast.error('Masukkan nomor seri unit.');
+        return;
+    }
     const price = parseRupiahValue(document.getElementById('retail-item-price').value);
 
-    if (qty <= 0) {
+    if (!Number.isInteger(qty) || qty <= 0) {
         toast.error('Quantity minimal 1');
         return;
     }
@@ -233,7 +271,8 @@ async function addRetailItem() {
         method: 'POST',
         body: {
             sale_id: currentRetailSaleId,
-            inventory_id: selectedRetailItem.id,
+            inventory_id: item.id,
+            serial_number: serial,
             quantity: qty,
             sell_price: price,
             discount: 0,
@@ -247,6 +286,7 @@ async function addRetailItem() {
 
     toast.success('Keranjang diperbarui');
     selectedRetailItem = null;
+    toggleRetailSerial(false);
     document.getElementById('retail-item-search').value = '';
     document.getElementById('retail-item-selected').value = '';
     document.getElementById('retail-item-price').value = '';
@@ -268,7 +308,8 @@ function renderRetailCart(items) {
         let nameDisplay = isPromo ? escHtml(i.item_name.replace('--PROMO-- ', '')) : escHtml(i.item_name);
         let badge = isPromo ? '<span class="ml-2 px-1.5 py-0.5 rounded text-[10px] bg-sky-100 text-green-700 border border-green-200">Bonus</span>' : '';
         
-        let actions = isPromo ? 
+        const locked = retailDetail.sale.payment_status !== 'belum_bayar';
+        let actions = locked ? Number(i.quantity) : i.serial_number ? '1' : isPromo ?
             '' : // Hide actions for promo item
             `<div class="flex items-center justify-center gap-1">
                 <button type="button" class="w-7 h-7 rounded-lg border border-outline-variant/30 text-sm font-black hover:bg-surface-container-highest"
@@ -280,12 +321,13 @@ function renderRetailCart(items) {
                         onclick="changeRetailItemQty(${i.id}, ${Number(i.quantity) + 1})">+</button>
             </div>`;
             
-        let removeBtn = isPromo ? '' : `<button class="px-2 py-1 text-xs rounded border border-status-danger/30 text-status-danger hover:bg-status-danger/10" onclick="removeRetailItem(${i.id})">Hapus</button>`;
+        let removeBtn = (locked || isPromo) ? '' : `<button class="px-2 py-1 text-xs rounded border border-status-danger/30 text-status-danger hover:bg-status-danger/10" onclick="removeRetailItem(${i.id})">Hapus</button>`;
 
         return `
         <tr class="border-b border-outline-variant/10 ${isPromo ? 'bg-green-50/30' : ''}">
             <td class="py-2">
                 <div class="font-semibold flex items-center">${nameDisplay} ${badge}</div>
+                ${i.serial_number ? `<div class="text-xs font-mono">SN ${escHtml(i.serial_number)}</div>` : ''}
                 <div class="text-[11px] text-on-surface-variant">${escHtml(i.category_snapshot || '-')}</div>
             </td>
             <td class="py-2">
@@ -346,12 +388,19 @@ async function refreshRetailDetail() {
         return;
     }
 
+    if (Number(res.data.sale.id) !== Number(currentRetailSaleId)) return;
+    if (retailDetail?.sale.id !== res.data.sale.id) {
+        document.getElementById('retail-proof').value = '';
+        document.getElementById('retail-pay-amount').value = '';
+        document.getElementById('retail-trx-discount').value = '';
+        document.getElementById('retail-tax').value = '';
+    }
     retailDetail = res.data;
     const sale = retailDetail.sale;
     const totals = retailDetail.totals;
 
     document.getElementById('retail-sale-id').value = sale.id;
-    document.getElementById('retail-sale-number').textContent = `${sale.sale_number} · ${sale.payment_status.toUpperCase()}`;
+    document.getElementById('retail-sale-number').textContent = `${sale.sale_number} · ${({belum_bayar:'Belum bayar',dp:'DP',lunas:'Lunas'})[sale.payment_status] || sale.payment_status.replaceAll('_',' ')}`;
     document.getElementById('retail-customer-selected').textContent = sale.customer_name || 'Pelanggan Umum (Walk-in)';
 
     renderRetailCart(retailDetail.items || []);
@@ -359,7 +408,28 @@ async function refreshRetailDetail() {
     document.getElementById('retail-subtotal').textContent = formatRupiahValue(totals.gross);
     document.getElementById('retail-item-discount').textContent = formatRupiahValue(totals.item_discount);
 
-    if (!document.getElementById('retail-trx-discount').value) {
+    const discountField = document.getElementById('retail-trx-discount');
+    const locked = sale.payment_status !== 'belum_bayar';
+    document.getElementById('retail-checkout').hidden = sale.status === 'voided' || sale.payment_status === 'lunas';
+    const printLink = document.getElementById('retail-receipt');
+    printLink.hidden = !Number(sale.paid_total) && sale.payment_status !== 'lunas';
+    printLink.href = BASE_URL + '/cetak-retail.php?copy=1&id=' + Number(sale.id);
+    printLink.textContent = 'Cetak salinan struk';
+    document.getElementById('retail-result').hidden = true;
+    const note = document.getElementById('retail-refund-info');
+    note.hidden = !retailDetail.refunded;
+    note.textContent = 'Dana kembali ' + formatRupiahValue(retailDetail.refunded)
+        + ' · Bersih ' + formatRupiahValue(sale.paid_total-retailDetail.refunded);
+    discountField.readOnly = locked;
+    document.getElementById('retail-tax').readOnly = locked;
+    if (locked) {
+        discountField.value = Number(sale.discount).toLocaleString('id-ID');
+        document.getElementById('retail-tax').value = Number(sale.tax).toLocaleString('id-ID');
+    }
+    const oldAuto = discountField.dataset.previousAuto;
+    const canRefresh = !discountField.value || (oldAuto != null && parseRupiahValue(discountField.value) === Number(oldAuto));
+    discountField.dataset.previousAuto = String(totals.transaction_discount || 0);
+    if (canRefresh || Number(totals.transaction_discount) > 0) {
         document.getElementById('retail-trx-discount').value = totals.transaction_discount > 0
             ? Number(totals.transaction_discount).toLocaleString('id-ID')
             : '';
@@ -410,12 +480,15 @@ function recalcRetailPreview() {
 
     const grand = Math.max(0, (totals.gross || 0) - (totals.item_discount || 0) - trxDisc + tax);
     const paid = Number(sale.paid_total || 0);
-    const remaining = Math.max(0, grand - paid);
+    const remaining = sale.status === 'voided' ? 0 : Math.max(0, grand - paid);
     const change = Math.max(0, payAmount - remaining);
 
     document.getElementById('retail-grand-total').textContent = formatRupiahValue(grand);
     document.getElementById('retail-remaining').textContent = formatRupiahValue(remaining);
+    const method = document.getElementById('retail-method').value;
     document.getElementById('retail-change').textContent = formatRupiahValue(change);
+    document.getElementById('retail-change').parentElement.hidden = !!method && method !== 'tunai';
+    paymentPreview('retail-review', method, remaining, payAmount);
 }
 
 function getRetailPayableAmount() {
@@ -428,7 +501,7 @@ function getRetailPayableAmount() {
     const grand = Math.max(0, (totals.gross || 0) - (totals.item_discount || 0) - trxDisc + tax);
     const paid = Number(sale.paid_total || 0);
 
-    return Math.max(0, grand - paid);
+    return sale.status === 'voided' ? 0 : Math.max(0, grand - paid);
 }
 
 function fillExactRetailPayment() {
@@ -443,10 +516,15 @@ function fillExactRetailPayment() {
 }
 
 function selectRetailMethod(method) {
-    document.getElementById('retail-method').value = method;
+    const field = document.getElementById('retail-method');
+    if (method !== field.value) document.getElementById('retail-proof').value = '';
+    field.value = method;
+    document.getElementById('retail-proof-field').hidden = !method || method === 'tunai';
     document.querySelectorAll('.retail-pay-method').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.method === method);
+        btn.setAttribute('aria-pressed', String(btn.dataset.method === method));
     });
+    recalcRetailPreview();
 }
 
 async function submitRetailPayment(isDP = false) {
@@ -470,7 +548,7 @@ async function submitRetailPayment(isDP = false) {
         return;
     }
 
-    if (payAmount <= 0) {
+    if (payAmount <= 0 && getRetailPayableAmount() > 0) {
         toast.error('Masukkan nominal bayar');
         return;
     }
@@ -485,34 +563,39 @@ async function submitRetailPayment(isDP = false) {
         return;
     }
 
-    const res = await api(`${BASE_URL}/api/sales.php?action=pay`, {
-        method: 'POST',
-        body: {
-            sale_id: currentRetailSaleId,
+    if (remaining === 0 && !isDP && !payAmount && method === 'tunai'
+        && !confirm('Selesaikan nota Rp0 tanpa menerima uang?')) return;
+    const proof = method === 'tunai' ? null : document.getElementById('retail-proof').files[0];
+    if (method !== 'tunai' && !proof) return toast.error('Pilih bukti pembayaran nontunai.');
+    const saleId = currentRetailSaleId;
+    if (Number(retailDetail.sale.id) !== Number(saleId)) return toast.error('Tunggu rincian transaksi dimuat.');
+    return submitTransaction('sale:' + saleId, `${BASE_URL}/api/sales.php?action=pay`, {
+            sale_id: saleId,
+            expected_paid: paid,
+            snapshot: retailDetail.snapshot,
             payment_method: method,
             paid_amount: payAmount,
             is_dp: isDP ? 1 : 0,
             discount: trxDisc,
+            expected_total: grand,
             tax,
-        }
-    });
-
-    if (!res.success) {
-        toast.error(res.message || 'Gagal memproses pembayaran');
-        return;
-    }
-
-    toast.success(res.message || 'Pembayaran tersimpan');
-
-    document.getElementById('retail-pay-amount').value = '';
-    await refreshRetailDetail();
-    await loadRetailTodaySales();
-
-    if (res.data?.payment_status === 'lunas') {
-        setTimeout(() => {
-            toast.success('Transaksi lunas. Siap untuk transaksi baru.');
-        }, 400);
-    }
+        }, document.querySelectorAll('button[onclick^="submitRetailPayment"]'), async result => {
+            if (saleId !== currentRetailSaleId) return;
+            document.getElementById('retail-proof').value = '';
+            document.getElementById('retail-pay-amount').value = '';
+            await refreshRetailDetail();
+            if (Number(currentRetailSaleId) !== Number(saleId)) return;
+            const message = document.getElementById('retail-result');
+            message.textContent = (result.payment_status === 'lunas' ? 'Pembayaran lunas' : 'DP tersimpan')
+                + (result.change_amount > 0 ? ' · Kembalian ' + formatRupiahValue(result.change_amount) : '');
+            message.hidden = false;
+            const receipt = document.getElementById('retail-receipt');
+            receipt.textContent = 'Cetak struk';
+            receipt.href = BASE_URL + '/cetak-retail.php?id=' + saleId;
+            receipt.hidden = false;
+            if (result.change_amount > 0) toast.success('Kembalian ' + formatRupiahValue(result.change_amount));
+            await loadRetailTodaySales();
+        }, proof);
 }
 
 async function openRetailSale(saleId) {
@@ -523,7 +606,7 @@ async function openRetailSale(saleId) {
 
 async function loadRetailTodaySales() {
     const res = await api(`${BASE_URL}/api/sales.php`, {
-        params: { action: 'list', date: new Date().toISOString().slice(0, 10) }
+        params: { action: 'list', include_dp: 1 }
     });
 
     if (!res.success) return;
@@ -545,6 +628,7 @@ async function loadRetailTodaySales() {
                     <div class="text-[11px] text-on-surface-variant">${escHtml(r.customer_name || 'Pelanggan Umum')}</div>
                     <div class="text-[11px] text-on-surface-variant">${formatRupiahValue(r.grand_total)} · ${escHtml(r.payment_status)}</div>
                 </button>
+                ${r.payment_status==='belum_bayar'?'':'<a class="font-bold text-primary" target="_blank" href="'+BASE_URL+'/cetak-retail.php?copy=1&id='+Number(r.id)+'">Salinan struk</a>'}
             </td>
         </tr>
     `).join('');
@@ -574,8 +658,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    await loadRetailTodaySales();
-    await startNewRetailSale();
+    await Promise.all([startNewRetailSale(), loadRetailTodaySales()]);
 });
 
 window.startNewRetailSale = startNewRetailSale;

@@ -11,7 +11,7 @@ $requestedFile = __DIR__ . $uri;
 
 // ── Blokir akses ke folder/file sensitif ──────────────────────────────────────
 $blockedPatterns = [
-    '#^/(database|includes|backups|vendor|storage|\.kiro)(/|$)#',
+    '#^/(database|includes|backups|vendor|storage|wa-gateway|logs|tools|tests|templates|\.kiro)(/|$)#i',
     '#\.(db|sqlite|sqlite3|log|env|sh)$#i',
     '#^/\..+#', // file yang dimulai dengan titik
 ];

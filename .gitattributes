@@ -1,0 +1,25 @@
+# Keluarkan data kerja yang masih terlacak dari git archive.
+# Arsip kode resmi dibuat dengan tools/servisku/release.cjs.
+/backups export-ignore
+/storage export-ignore
+/uploads export-ignore
+/logs export-ignore
+/wa-gateway/.run export-ignore
+/wa-gateway/.sessions export-ignore
+/wa-gateway/logs export-ignore
+/wa-gateway/media export-ignore
+/wa-gateway/node_modules export-ignore
+/database/* export-ignore
+/database/*.sql -export-ignore
+.env export-ignore
+.env.* export-ignore
+*.db export-ignore
+*.db-* export-ignore
+*.sqlite export-ignore
+*.sqlite-* export-ignore
+*.sqlite3 export-ignore
+*.sqlite3-* export-ignore
+*.log export-ignore
+*.bak export-ignore
+sess_* export-ignore
+/handout.local.md export-ignore

@@ -14,7 +14,7 @@
     RewriteRule ^cron/backup-db\.php$ - [L]
 
     # Blokir akses ke folder sensitif
-    RewriteRule ^(database|includes|cron|backups|vendor)/ - [F,L]
+    RewriteRule ^(database|includes|cron|backups|vendor|storage|logs|wa-gateway|tools|tests|templates)/ - [F,L,NC]
 
     # Blokir akses ke file yang dimulai dengan titik (.htaccess, .env, dll)
     RewriteRule ^\..*$ - [F,L]

@@ -125,7 +125,7 @@ function wa_gateway_send_text(string $phone, string $message, ?string $clientMes
  * @param  string|null $caption   Caption opsional untuk media
  * @return array|null  Response dengan status, clientMessageId, waMessageId, queuePosition
  */
-function wa_gateway_send_media(string $phone, string $mediaPath, string $mimeType, ?string $caption = null): ?array {
+function wa_gateway_send_media(string $phone, string $mediaPath, string $mimeType, ?string $caption = null, ?string $clientMessageId=null): ?array {
     if (!file_exists($mediaPath)) {
         return null;
     }
@@ -137,7 +137,7 @@ function wa_gateway_send_media(string $phone, string $mediaPath, string $mimeTyp
         'mediaBase64'     => $mediaBase64,
         'mimeType'        => $mimeType,
         'caption'         => $caption,
-        'clientMessageId' => generate_uuid(),
+        'clientMessageId' => $clientMessageId??generate_uuid(),
     ]);
 }
 
@@ -149,7 +149,7 @@ function wa_gateway_send_media(string $phone, string $mediaPath, string $mimeTyp
  * @return array|null Response dengan clientMessageId, status, waMessageId, failureReason, updatedAt
  */
 function wa_gateway_message_status(string $clientMessageId): ?array {
-    return wa_gateway_request('GET', "/api/send/status/{$clientMessageId}");
+    return wa_gateway_request('GET', '/api/send/status/'.rawurlencode($clientMessageId));
 }
 
 /**

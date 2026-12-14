@@ -93,6 +93,7 @@ router.post('/send/text', (req, res) => {
   });
 
   // Queue full
+  if (result?.conflict) return res.status(409).json({error:'id_conflict'});
   if (result === null) {
     return res.status(503).json({
       error: 'queue_full',
@@ -172,6 +173,7 @@ router.post('/send/media', (req, res) => {
   });
 
   // Queue full
+  if (result?.conflict) return res.status(409).json({error:'id_conflict'});
   if (result === null) {
     return res.status(503).json({
       error: 'queue_full',
@@ -216,6 +218,7 @@ router.get('/send/status/:clientMessageId', (req, res) => {
     status: status.status,
     waMessageId: status.waMessageId || null,
     failureReason: status.failureReason || null,
+    retryCount: status.retryCount || 0,
     updatedAt: status.updatedAt,
   });
 });

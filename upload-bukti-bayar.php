@@ -1,6 +1,6 @@
 <?php
 // =============================================================================
-// ServisKu - Upload Bukti Pembayaran (Mobile First)
+// ServisKu - Bukti pembayaran (Mobile First)
 // =============================================================================
 define('BASE_PATH', __DIR__);
 require_once BASE_PATH . '/includes/config.php';
@@ -20,14 +20,14 @@ include BASE_PATH . '/templates/header.php';
 include BASE_PATH . '/templates/sidebar.php';
 ?>
 
-<div class="p-4 md:p-8 w-full max-w-7xl mx-auto space-y-5">
+<div class="sk-section p-4 md:p-8 w-full max-w-7xl mx-auto space-y-5">
     <div>
-        <h2 class="text-2xl md:text-3xl font-bold tracking-tight text-on-surface flex items-center gap-2">
+        <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-on-surface flex items-center gap-2">
             <span class="material-symbols-outlined text-primary text-3xl">add_photo_alternate</span>
-            Upload Bukti Pembayaran
-        </h2>
+            Bukti pembayaran
+        </h1>
         <p class="text-on-surface-variant text-sm mt-2">
-            Khusus untuk metode non-tunai (QRIS, transfer, debit, kredit, lainnya). Bisa upload langsung dari HP.
+            Pilih bukti untuk pembayaran nontunai (QRIS, transfer, debit, kredit, lainnya). Bisa upload langsung dari HP.
         </p>
     </div>
 
@@ -142,7 +142,7 @@ include BASE_PATH . '/templates/sidebar.php';
                 </div>
 
                 <button id="btn-proof-upload" class="w-full px-4 py-3 rounded-xl bg-status-success text-white text-sm font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all" disabled>
-                    Upload Bukti Pembayaran
+                    Bukti pembayaran
                 </button>
 
                 <a id="btn-proof-open-kasir" href="#" class="w-full px-4 py-3 rounded-xl bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-colors flex items-center justify-center gap-2">
